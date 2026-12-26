@@ -8,9 +8,10 @@ class MonthlySpendRow(BaseModel):
     department: str
     category: str
     total_amount: Decimal
+    total_claimed_amount: Decimal
     claim_count: int
 
-    @field_serializer("total_amount")
+    @field_serializer("total_amount", "total_claimed_amount")
     def serialize_amount(self, value: Decimal) -> str:
         return f"{Decimal(str(value)):.2f}"
 
@@ -25,6 +26,7 @@ class MonthlySpendResponse(BaseModel):
                         "department": "Sales",
                         "category": "CAB_FUEL",
                         "total_amount": "1200.00",
+                        "total_claimed_amount": "1200.00",
                         "claim_count": 1,
                     }
                 ]

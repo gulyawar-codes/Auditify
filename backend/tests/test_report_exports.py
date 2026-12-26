@@ -68,6 +68,7 @@ def test_csv_monthly_spend_totals_match_json(client: TestClient, report_fixture)
         "department",
         "category",
         "total_amount",
+        "total_claimed_amount",
         "claim_count",
     ]
 
@@ -176,7 +177,7 @@ def test_empty_report_csv_still_has_header_row(
     )
     assert spend.status_code == 200
     header = spend.content.decode("utf-8").splitlines()[0]
-    assert header == "month,department,category,total_amount,claim_count"
+    assert header == "month,department,category,total_amount,total_claimed_amount,claim_count"
     assert flags.status_code == 200
     assert "employee_id,name,department,flagged_claim_count" in flags.content.decode("utf-8")
     excel_frame = pd.read_excel(BytesIO(excel.content), sheet_name="spend")
@@ -185,6 +186,7 @@ def test_empty_report_csv_still_has_header_row(
         "department",
         "category",
         "total_amount",
+        "total_claimed_amount",
         "claim_count",
     ]
     assert excel_frame.empty

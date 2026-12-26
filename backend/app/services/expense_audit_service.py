@@ -43,11 +43,13 @@ from app.schemas.claims import (
     ReviewRequest,
 )
 from app.scoring.risk_scorer import RiskScorer
+from app.services.reimbursement import calculate_reimbursement
 from app.summarizers.base import IAuditSummarizer
 from app.summarizers.template_summarizer import TemplateSummarizer
 from app.workflow.claim_state_machine import ClaimStateMachine, IllegalTransitionError
 
 SYSTEM_ACTOR_ID = 1
+LEGACY_PRESERVATION_REASON = "Existing claim preserved during E05 migration"
 
 
 class _MemoryUpload:
@@ -602,6 +604,23 @@ class ExpenseAuditService:
                 )
 
             saved = self.expense_repo.add(claim)
+            policy_limit = self.policy_repo.get_limit(employee.grade, saved.category)
+
+            def _cached_get_limit(grade: str, category: str):
+                if grade == employee.grade and category == saved.category:
+                    return policy_limit
+                return self.policy_repo.get_limit(grade, category)
+
+            payable_amount, reimbursement_reason = calculate_reimbursement(
+                amount=saved.amount,
+                no_of_people=saved.no_of_people,
+                grade=employee.grade,
+                category=saved.category,
+                policy_limit=policy_limit,
+            )
+            saved.payable_amount = payable_amount
+            saved.reimbursement_reason = reimbursement_reason
+
             context = RuleContext(
                 employee_id=saved.employee_id,
                 grade=employee.grade,
@@ -619,7 +638,7 @@ class ExpenseAuditService:
                 parsed_amount=saved.parsed_amount,
                 parsed_category=saved.parsed_category,
                 submission_date=effective_submission_date,
-                get_limit=self.policy_repo.get_limit,
+                get_limit=_cached_get_limit,
                 find_duplicates=self.expense_repo.find_duplicates,
                 list_same_day_merchant_claims=self.expense_repo.list_same_day_merchant_claims,
             )
@@ -718,6 +737,15 @@ class ExpenseAuditService:
             merchant=claim.merchant,
             expense_date=claim.expense_date,
             amount=claim.amount,
+            claimed_amount=claim.amount,
+            payable_amount=(
+                claim.payable_amount if claim.payable_amount is not None else claim.amount
+            ),
+            reimbursement_reason=(
+                claim.reimbursement_reason
+                if claim.reimbursement_reason is not None
+                else LEGACY_PRESERVATION_REASON
+            ),
             currency=claim.currency,
             category=claim.category,
             no_of_people=claim.no_of_people,

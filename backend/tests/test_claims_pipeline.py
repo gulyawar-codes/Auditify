@@ -123,7 +123,8 @@ def test_junior_saturday_meal_is_flagged_for_weekend(client: TestClient) -> None
     _require_postgres()
     created_ids: list[int] = []
     try:
-        body = submit_claim(client, 102, _saturday_meal())
+        raw_text = f"TAJ CAFE - {unique_weekend()} - Client Dinner - Total INR 1,200.00"
+        body = submit_claim(client, 102, raw_text)
         created_ids.append(body["id"])
         assert body["status"] == "FLAGGED_FOR_AUDIT"
         assert body["risk_score"] == 10

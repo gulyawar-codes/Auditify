@@ -55,10 +55,23 @@ export default function ClaimDetail({ claim, isLoading, error }) {
         <dd>{claim.merchant}</dd>
         <dt>Date</dt>
         <dd>{claim.expense_date}</dd>
-        <dt>Amount</dt>
+        <dt>Claimed amount</dt>
         <dd>
-          {claim.currency} {claim.amount}
+          {claim.currency} {claim.claimed_amount ?? claim.amount}
         </dd>
+        <dt>Payable amount</dt>
+        <dd>
+          {claim.currency} {claim.payable_amount ?? claim.amount}
+          {claim.status === "REJECTED"
+            ? " (Claim rejected; no reimbursement is payable.)"
+            : ""}
+        </dd>
+        {claim.reimbursement_reason ? (
+          <>
+            <dt>Reimbursement reason</dt>
+            <dd>{claim.reimbursement_reason}</dd>
+          </>
+        ) : null}
         <dt>Type</dt>
         <dd>{categoryLabel(claim.category)}</dd>
         <dt>No. of people</dt>

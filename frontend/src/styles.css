@@ -395,3 +395,23 @@ body {
 .analytics-table tbody tr:hover {
   background-color: transparent;
 }
+
+.policy-table tbody tr {
+  cursor: default;
+}
+
+.policy-table tbody tr:hover {
+  background-color: transparent;
+}
+
+.policy-input {
+  width: 110px;
+  padding: 6px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.policy-reason-input {
+  width: 190px;
+}

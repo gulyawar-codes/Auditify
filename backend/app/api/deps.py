@@ -16,6 +16,7 @@ from app.rules.engine import build_default_engine
 from app.scoring.risk_scorer import RiskScorer
 from app.services.auth_service import AuthService
 from app.services.expense_audit_service import ExpenseAuditService
+from app.services.policy_service import PolicyService
 from app.services.report_export_service import ReportExportService
 from app.services.report_service import ReportService
 from app.summarizers.factory import build_audit_summarizer
@@ -53,6 +54,14 @@ def get_auth_service(
     employee_repo: EmployeeRepository = Depends(get_employee_repository),
 ) -> AuthService:
     return AuthService(employee_repo)
+
+
+def get_policy_service(
+    db: Session = Depends(get_db),
+    employee_repo: EmployeeRepository = Depends(get_employee_repository),
+    policy_repo: PolicyRepository = Depends(get_policy_repository),
+) -> PolicyService:
+    return PolicyService(db, employee_repo, policy_repo)
 
 
 def get_report_service(
@@ -121,6 +130,8 @@ __all__ = [
     "get_employee_repository",
     "get_expense_repository",
     "get_auth_service",
+    "get_policy_repository",
+    "get_policy_service",
     "get_receipt_parser",
     "get_ocr_reader",
     "get_expense_audit_service",

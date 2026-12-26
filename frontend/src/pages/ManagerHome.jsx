@@ -237,6 +237,9 @@ export default function ManagerHome() {
             </p>
           </div>
           <div className="header-actions">
+            <Link className="btn btn-secondary btn-inline" to="/manager/policy">
+              Policy settings
+            </Link>
             <Link className="btn btn-secondary btn-inline" to="/manager/analytics">
               Analytics
             </Link>

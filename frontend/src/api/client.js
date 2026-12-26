@@ -226,3 +226,28 @@ export async function downloadReport(reportName, format, viewerId, month) {
   link.remove();
   URL.revokeObjectURL(objectUrl);
 }
+
+export async function listPolicyLimits(viewerId) {
+  const params = new URLSearchParams({
+    viewer_id: String(viewerId),
+  });
+  return requestJson(`/api/policy-limits?${params.toString()}`);
+}
+
+export async function updatePolicyLimit(policyId, payload) {
+  return requestJson(`/api/policy-limits/${policyId}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function listPolicyLimitChanges(viewerId, limit = 50) {
+  const params = new URLSearchParams({
+    viewer_id: String(viewerId),
+    limit: String(limit),
+  });
+  return requestJson(`/api/policy-limits/changes?${params.toString()}`);
+}

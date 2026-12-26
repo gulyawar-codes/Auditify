@@ -26,7 +26,7 @@ def _weekday_travel() -> str:
 
 
 def _saturday_meal() -> str:
-    return f"TAJ CAFE - {unique_weekend()} - Dinner - Total INR 1,200.00"
+    return f"TAJ CAFE - {unique_weekend()} - Client Dinner - Total INR 1,200.00"
 
 
 def _taj_meal() -> str:
@@ -196,7 +196,7 @@ def test_split_demo_template_includes_merchant_and_cap() -> None:
         created_ids.extend([first["id"], second["id"]])
         summary = second["ai_summary"]
         assert "TAJ CAFE" in summary.upper()
-        assert "5,000" in summary or "5000" in summary
+        assert "250" in summary
     finally:
         _delete_claims(created_ids)
 

@@ -24,6 +24,7 @@ export default function ClaimList({ claims, selectedId, onSelect }) {
               <th>Date</th>
               <th>Merchant</th>
               <th>Amount</th>
+              <th>Payable</th>
               <th>Category</th>
               <th>Status</th>
               <th>Score</th>
@@ -39,6 +40,7 @@ export default function ClaimList({ claims, selectedId, onSelect }) {
                 <td>{claim.expense_date}</td>
                 <td>{claim.merchant}</td>
                 <td>{formatAmount(claim.amount, claim.currency)}</td>
+                <td>{formatAmount(claim.payable_amount ?? claim.amount, claim.currency)}</td>
                 <td>{categoryLabel(claim.category)}</td>
                 <td>{claim.status}</td>
                 <td>{claim.risk_score}</td>

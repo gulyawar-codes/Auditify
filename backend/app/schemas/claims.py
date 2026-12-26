@@ -182,6 +182,9 @@ class ClaimResponse(BaseModel):
                 "merchant": "Uber",
                 "expense_date": "2026-12-05",
                 "amount": "1850.00",
+                "claimed_amount": "1850.00",
+                "payable_amount": "1850.00",
+                "reimbursement_reason": "Within the INR 3000.00 per person CAB_FUEL limit.",
                 "currency": "INR",
                 "category": "CAB_FUEL",
                 "no_of_people": 1,
@@ -203,6 +206,9 @@ class ClaimResponse(BaseModel):
     merchant: str
     expense_date: date
     amount: Decimal
+    claimed_amount: Decimal
+    payable_amount: Decimal
+    reimbursement_reason: str
     currency: str
     category: str
     no_of_people: int = 1
@@ -221,7 +227,7 @@ class ClaimResponse(BaseModel):
     flags: list[ClaimFlagResponse] = Field(default_factory=list)
     created_at: datetime
 
-    @field_serializer("amount", "parsed_amount")
+    @field_serializer("amount", "claimed_amount", "payable_amount", "parsed_amount")
     def serialize_amount(self, value: Decimal | None) -> str | None:
         if value is None:
             return None

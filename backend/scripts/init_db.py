@@ -17,7 +17,79 @@ LEGACY_CATEGORY_MAP = {
 def init_db() -> list[str]:
     Base.metadata.create_all(bind=engine)
     _migrate_hybrid_schema()
+    _migrate_e05_schema()
     return sorted(Base.metadata.tables.keys())
+
+
+LEGACY_PRESERVATION_REASON = "Existing claim preserved during E05 migration"
+PROJ_503_MIGRATION = "PROJ-503-company-limits"
+
+
+def _migrate_e05_schema() -> None:
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                  name VARCHAR(100) PRIMARY KEY,
+                  applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                )
+                """
+            )
+        )
+        connection.execute(
+            text("ALTER TABLE expense_claims ADD COLUMN IF NOT EXISTS payable_amount NUMERIC(12, 2)")
+        )
+        connection.execute(
+            text("ALTER TABLE expense_claims ADD COLUMN IF NOT EXISTS reimbursement_reason TEXT")
+        )
+        connection.execute(
+            text(
+                "ALTER TABLE expense_claims DROP CONSTRAINT IF EXISTS "
+                "ck_expense_claims_payable_amount_range"
+            )
+        )
+        connection.execute(
+            text(
+                "ALTER TABLE expense_claims ADD CONSTRAINT ck_expense_claims_payable_amount_range "
+                "CHECK (payable_amount IS NULL OR (payable_amount >= 0 AND payable_amount <= amount))"
+            )
+        )
+
+        already_applied = connection.execute(
+            text("SELECT 1 FROM schema_migrations WHERE name = :name"),
+            {"name": PROJ_503_MIGRATION},
+        ).first()
+        if already_applied is None:
+            connection.execute(
+                text(
+                    "UPDATE policy_limits SET max_amount = 250.00, allow_weekend = TRUE "
+                    "WHERE category = 'FOOD'"
+                )
+            )
+            connection.execute(
+                text(
+                    "UPDATE policy_limits SET allow_weekend = TRUE "
+                    "WHERE category = 'CAB_FUEL'"
+                )
+            )
+            connection.execute(
+                text(
+                    "UPDATE expense_claims SET payable_amount = amount "
+                    "WHERE payable_amount IS NULL"
+                )
+            )
+            connection.execute(
+                text(
+                    "UPDATE expense_claims SET reimbursement_reason = :reason "
+                    "WHERE reimbursement_reason IS NULL"
+                ),
+                {"reason": LEGACY_PRESERVATION_REASON},
+            )
+            connection.execute(
+                text("INSERT INTO schema_migrations (name) VALUES (:name)"),
+                {"name": PROJ_503_MIGRATION},
+            )
 
 
 def _migrate_hybrid_schema() -> None:

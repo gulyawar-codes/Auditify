@@ -5,6 +5,7 @@ import AnalyticsPage from "./pages/AnalyticsPage";
 import EmployeeHome from "./pages/EmployeeHome";
 import LoginPage from "./pages/LoginPage";
 import ManagerHome from "./pages/ManagerHome";
+import PolicySettingsPage from "./pages/PolicySettingsPage";
 import ProtectedRoute from "./routes/ProtectedRoute";
 
 function RootRedirect() {
@@ -40,6 +41,14 @@ export default function App() {
           element={
             <ProtectedRoute allowedRole="MANAGER">
               <AnalyticsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/manager/policy"
+          element={
+            <ProtectedRoute allowedRole="MANAGER">
+              <PolicySettingsPage />
             </ProtectedRoute>
           }
         />

@@ -17,6 +17,7 @@ MONTHLY_SPEND_COLUMNS = [
     "department",
     "category",
     "total_amount",
+    "total_claimed_amount",
     "claim_count",
 ]
 EMPLOYEE_COLUMNS = [
@@ -107,6 +108,7 @@ class ReportExportService:
                 "department": row.department,
                 "category": row.category,
                 "total_amount": f"{Decimal(str(row.total_amount)):.2f}",
+                "total_claimed_amount": f"{Decimal(str(row.total_claimed_amount)):.2f}",
                 "claim_count": row.claim_count,
             }
             for row in rows

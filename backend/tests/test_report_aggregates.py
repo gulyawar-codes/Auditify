@@ -50,6 +50,8 @@ def _snapshot_claim_data() -> dict[str, list[dict]]:
                 "merchant": row.merchant,
                 "expense_date": row.expense_date,
                 "amount": row.amount,
+                "payable_amount": row.payable_amount,
+                "reimbursement_reason": row.reimbursement_reason,
                 "currency": row.currency,
                 "category": row.category,
                 "raw_text": row.raw_text,
@@ -368,6 +370,7 @@ def test_manager_gets_monthly_spend_grouped(client: TestClient, report_fixture) 
         "department": "Sales",
         "category": "CAB_FUEL",
         "total_amount": "1200.00",
+        "total_claimed_amount": "1200.00",
         "claim_count": 1,
     }
     assert meal["total_amount"] == "4800.00"

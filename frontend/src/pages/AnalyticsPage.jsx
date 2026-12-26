@@ -207,7 +207,8 @@ export default function AnalyticsPage() {
                         <th>Month</th>
                         <th>Department</th>
                         <th>Category</th>
-                        <th>Total</th>
+                        <th>Approved payable spend</th>
+                        <th>Claimed amount</th>
                         <th>Count</th>
                       </tr>
                     </thead>
@@ -218,6 +219,7 @@ export default function AnalyticsPage() {
                           <td>{row.department}</td>
                           <td>{row.category}</td>
                           <td>{row.total_amount}</td>
+                          <td>{row.total_claimed_amount ?? row.total_amount}</td>
                           <td>{row.claim_count}</td>
                         </tr>
                       ))}

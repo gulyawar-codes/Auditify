@@ -64,8 +64,19 @@ def test_seed_is_idempotent_and_employee_repo_lookup() -> None:
 
         junior_meal = policy_repo.get_limit("JUNIOR", "FOOD")
         assert junior_meal is not None
-        assert junior_meal.max_amount == Decimal("5000.00")
-        assert junior_meal.allow_weekend is False
+        assert junior_meal.max_amount == Decimal("250.00")
+        assert junior_meal.allow_weekend is True
         assert policy_repo.get_limit("JUNIOR", "UNKNOWN") is None
+
+        # Reseed preserves edited policy values.
+        junior_meal.max_amount = Decimal("300.00")
+        session.commit()
+        seed_database()
+        session.expire_all()
+        reloaded_meal = policy_repo.get_limit("JUNIOR", "FOOD")
+        assert reloaded_meal is not None
+        assert reloaded_meal.max_amount == Decimal("300.00")
+        reloaded_meal.max_amount = Decimal("250.00")
+        session.commit()
     finally:
         session.close()

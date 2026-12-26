@@ -20,7 +20,8 @@ class ReportRepository:
             SELECT to_char(c.expense_date, 'YYYY-MM') AS month,
                    e.department,
                    c.category,
-                   SUM(c.amount) AS total_amount,
+                   SUM(COALESCE(c.payable_amount, c.amount)) AS total_amount,
+                   SUM(c.amount) AS total_claimed_amount,
                    COUNT(*) AS claim_count
             FROM expense_claims c
             JOIN employees e ON e.id = c.employee_id
@@ -37,6 +38,7 @@ class ReportRepository:
                 department=str(row["department"]),
                 category=str(row["category"]),
                 total_amount=Decimal(str(row["total_amount"])),
+                total_claimed_amount=Decimal(str(row["total_claimed_amount"])),
                 claim_count=int(row["claim_count"]),
             )
             for row in rows

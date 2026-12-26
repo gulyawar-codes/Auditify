@@ -62,19 +62,19 @@ SEED_EMPLOYEES: list[dict[str, object]] = [
 
 SEED_POLICY_LIMITS: list[dict[str, object]] = [
     # Caps are per person. No. of people scales the allowed total.
-    {"grade": "JUNIOR", "category": "FOOD", "max_amount": Decimal("5000.00"), "allow_weekend": False},
+    {"grade": "JUNIOR", "category": "FOOD", "max_amount": Decimal("250.00"), "allow_weekend": True},
     {"grade": "JUNIOR", "category": "CLIENT_MEAL", "max_amount": Decimal("5000.00"), "allow_weekend": False},
     {"grade": "JUNIOR", "category": "CAB_FUEL", "max_amount": Decimal("3000.00"), "allow_weekend": True},
     {"grade": "JUNIOR", "category": "TRAINING", "max_amount": Decimal("2000.00"), "allow_weekend": True},
     {"grade": "JUNIOR", "category": "BUSINESS", "max_amount": Decimal("4000.00"), "allow_weekend": False},
     {"grade": "JUNIOR", "category": "MISC", "max_amount": Decimal("1500.00"), "allow_weekend": False},
-    {"grade": "SENIOR", "category": "FOOD", "max_amount": Decimal("8000.00"), "allow_weekend": False},
+    {"grade": "SENIOR", "category": "FOOD", "max_amount": Decimal("250.00"), "allow_weekend": True},
     {"grade": "SENIOR", "category": "CLIENT_MEAL", "max_amount": Decimal("8000.00"), "allow_weekend": False},
     {"grade": "SENIOR", "category": "CAB_FUEL", "max_amount": Decimal("6000.00"), "allow_weekend": True},
     {"grade": "SENIOR", "category": "TRAINING", "max_amount": Decimal("4000.00"), "allow_weekend": True},
     {"grade": "SENIOR", "category": "BUSINESS", "max_amount": Decimal("7000.00"), "allow_weekend": True},
     {"grade": "SENIOR", "category": "MISC", "max_amount": Decimal("2500.00"), "allow_weekend": False},
-    {"grade": "MANAGER", "category": "FOOD", "max_amount": Decimal("12000.00"), "allow_weekend": True},
+    {"grade": "MANAGER", "category": "FOOD", "max_amount": Decimal("250.00"), "allow_weekend": True},
     {"grade": "MANAGER", "category": "CLIENT_MEAL", "max_amount": Decimal("12000.00"), "allow_weekend": True},
     {"grade": "MANAGER", "category": "CAB_FUEL", "max_amount": Decimal("10000.00"), "allow_weekend": True},
     {"grade": "MANAGER", "category": "TRAINING", "max_amount": Decimal("8000.00"), "allow_weekend": True},
@@ -153,8 +153,6 @@ def _upsert_policy_limits(session: Session) -> None:
         ).first()
 
         if existing is not None:
-            existing.max_amount = max_amount
-            existing.allow_weekend = allow_weekend
             continue
 
         session.add(

@@ -49,6 +49,10 @@ class ExpenseClaim(Base):
             "parse_status IN ('PARSED', 'FAILED')",
             name="ck_expense_claims_parse_status",
         ),
+        CheckConstraint(
+            "payable_amount IS NULL OR (payable_amount >= 0 AND payable_amount <= amount)",
+            name="ck_expense_claims_payable_amount_range",
+        ),
         Index("ix_expense_claims_receipt_hash", "receipt_hash"),
         Index("ix_expense_claims_status", "status"),
         Index(
@@ -68,6 +72,8 @@ class ExpenseClaim(Base):
     merchant: Mapped[str] = mapped_column(String(160), nullable=False)
     expense_date: Mapped[date] = mapped_column(Date, nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    payable_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    reimbursement_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     currency: Mapped[str] = mapped_column(
         CHAR(3),
         nullable=False,

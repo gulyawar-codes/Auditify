@@ -1,10 +1,8 @@
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 
 from app.domain.enums import Severity
 from app.rules.base import BasePolicyRule, RuleViolation, violation
 from app.rules.context import RuleContext
-
-AMOUNT_QUANTUM = Decimal("0.01")
 
 
 class CategoryCapRule(BasePolicyRule):
@@ -23,17 +21,17 @@ class CategoryCapRule(BasePolicyRule):
             )
 
         people = context.no_of_people if context.no_of_people and context.no_of_people > 0 else 1
-        per_person = (context.amount / Decimal(people)).quantize(
-            AMOUNT_QUANTUM,
-            rounding=ROUND_HALF_UP,
-        )
-        if per_person > limit.max_amount:
+        per_person_limit = Decimal(str(limit.max_amount))
+        allowed_total = per_person_limit * Decimal(people)
+        if context.amount > allowed_total:
+            person_label = "person" if people == 1 else "people"
             return violation(
                 self.code,
                 Severity.MEDIUM,
                 (
-                    f"Per-person amount {per_person:.2f} for {people} people exceeds "
-                    f"{context.grade} {context.category} cap of {limit.max_amount:.2f}"
+                    f"Claimed amount {context.amount:.2f} for {people} {person_label} exceeds "
+                    f"{context.grade} {context.category} cap of {allowed_total:.2f} "
+                    f"({per_person_limit:.2f} per person)"
                 ),
             )
         return None

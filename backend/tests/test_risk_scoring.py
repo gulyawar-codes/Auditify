@@ -12,6 +12,7 @@ def test_each_rule_weight() -> None:
     assert scorer.score([_flag("DUPLICATE_CLAIM")]) == 40
     assert scorer.score([_flag("SPLIT_TRANSACTION")]) == 50
     assert scorer.score([_flag("WEEKEND_SPEND")]) == 10
+    assert scorer.score([_flag("LATE_SUBMISSION")]) == 10
     assert scorer.score([_flag("RESTRICTED_ITEM")]) == 25
     assert scorer.score([_flag("AMOUNT_MISMATCH")]) == 40
     assert scorer.score([_flag("DATE_MISMATCH")]) == 35

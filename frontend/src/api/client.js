@@ -130,6 +130,14 @@ export async function listFlaggedClaims(viewerId) {
   return requestJson(`/api/claims?${params.toString()}`);
 }
 
+export async function listAutoApprovedClaims(viewerId) {
+  const params = new URLSearchParams({
+    status: "AUTO_APPROVED",
+    viewer_id: String(viewerId),
+  });
+  return requestJson(`/api/claims?${params.toString()}`);
+}
+
 export async function reviewClaim(claimId, managerId, decision, note) {
   return requestJson(`/api/claims/${claimId}/review`, {
     method: "PATCH",

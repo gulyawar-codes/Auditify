@@ -93,7 +93,7 @@ def test_json_uber_sample_saves_submitted_claim(client: TestClient) -> None:
     try:
         body = submit_claim(client, 102, _uber_text())
         created_ids.append(body["id"])
-        assert body["status"] == "AUTO_APPROVED"
+        assert body["status"] == "FLAGGED_FOR_AUDIT"
         assert body["merchant"].upper() == "UBER"
         assert body["amount"] == "1850.00"
         assert body["currency"] == "INR"
@@ -217,7 +217,9 @@ def test_multipart_sample_saves_path_and_hash(client: TestClient) -> None:
         assert response.status_code == 201
         body = response.json()
         created_ids.append(body["id"])
-        assert body["status"] == "AUTO_APPROVED"
+        assert body["status"] == "FLAGGED_FOR_AUDIT"
+        assert body["risk_score"] == 0
+        assert body["flags"] == []
         assert body["merchant"].upper() == "UBER"
         assert body["receipt_path"]
         assert body["receipt_hash"]
@@ -285,7 +287,8 @@ def test_shared_cab_uses_per_person_cap(client: TestClient) -> None:
         created_ids.append(body["id"])
         assert body["no_of_people"] == 2
         assert "CATEGORY_CAP" not in [flag["rule_code"] for flag in body["flags"]]
-        assert body["status"] == "AUTO_APPROVED"
+        assert body["status"] == "FLAGGED_FOR_AUDIT"
+        assert body["risk_score"] == 0
     finally:
         _delete_claims(created_ids)
 
@@ -309,7 +312,8 @@ def test_post_claims_with_ai_mode_offline_saves_claim(
         client = TestClient(create_app())
         body = submit_claim(client, 102, _uber_text())
         created_ids.append(body["id"])
-        assert body["status"] == "AUTO_APPROVED"
+        assert body["status"] == "FLAGGED_FOR_AUDIT"
+        assert body["risk_score"] == 0
         assert body["merchant"].upper() == "UBER"
         assert body["amount"] == "1850.00"
 
@@ -317,7 +321,7 @@ def test_post_claims_with_ai_mode_offline_saves_claim(
         try:
             stored = session.get(ExpenseClaim, body["id"])
             assert stored is not None
-            assert stored.status == "AUTO_APPROVED"
+            assert stored.status == "FLAGGED_FOR_AUDIT"
             assert stored.merchant.upper() == "UBER"
         finally:
             session.close()

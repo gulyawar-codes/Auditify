@@ -1,16 +1,28 @@
-from datetime import date, timedelta
+from datetime import timedelta
 from itertools import count
 
-# Stay off leftover 2026 demo and rehearsal dates in the shared database.
-_WEEKDAY_BASE = date(2024, 1, 5)  # Friday
-_WEEKEND_BASE = date(2024, 1, 6)  # Saturday
+from app.domain.reimbursement_policy import today_ist
+
 _weekday_seq = count()
 _weekend_seq = count()
 
 
+def _recent_days(weekend: bool) -> list[str]:
+    today = today_ist()
+    days: list[str] = []
+    for offset in range(30):
+        candidate = today - timedelta(days=offset)
+        is_weekend = candidate.weekday() >= 5
+        if is_weekend == weekend:
+            days.append(candidate.isoformat())
+    return days
+
+
 def unique_weekday() -> str:
-    return (_WEEKDAY_BASE + timedelta(days=7 * next(_weekday_seq))).isoformat()
+    weekdays = _recent_days(weekend=False)
+    return weekdays[next(_weekday_seq) % len(weekdays)]
 
 
 def unique_weekend() -> str:
-    return (_WEEKEND_BASE + timedelta(days=7 * next(_weekend_seq))).isoformat()
+    weekends = _recent_days(weekend=True)
+    return weekends[next(_weekend_seq) % len(weekends)]

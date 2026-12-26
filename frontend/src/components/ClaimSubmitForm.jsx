@@ -1,6 +1,12 @@
 import { useState } from "react";
 
 import { REIMBURSEMENT_CATEGORIES } from "../categories";
+import {
+  MAX_CLAIM_AGE_DAYS,
+  addDays,
+  evaluateExpenseDate,
+  todayIst,
+} from "../dates";
 
 const ACCEPTED_FILE_TYPES = ".jpg,.jpeg,.png,.webp,.pdf";
 
@@ -28,6 +34,9 @@ export default function ClaimSubmitForm({
 
   const busy = isSubmitting || isParsing;
   const canSubmit = Boolean(receiptId);
+  const today = todayIst();
+  const minDate = addDays(today, -MAX_CLAIM_AGE_DAYS);
+  const dateStatus = evaluateExpenseDate(claim.expense_date, today);
 
   function updateClaim(field, value) {
     setClaim((current) => ({ ...current, [field]: value }));
@@ -69,6 +78,10 @@ export default function ClaimSubmitForm({
     }
     if (!claim.merchant.trim() || !claim.expense_date || !claim.amount || !claim.category) {
       setLocalError("Fill merchant, date, amount, and category before submitting.");
+      return;
+    }
+    if (dateStatus.error) {
+      setLocalError(dateStatus.error);
       return;
     }
     const people = Number(claim.no_of_people);
@@ -147,10 +160,22 @@ export default function ClaimSubmitForm({
             <input
               id="expense-date"
               type="date"
+              min={minDate}
+              max={today}
               value={claim.expense_date}
               onChange={(event) => updateClaim("expense_date", event.target.value)}
               disabled={busy}
             />
+            {dateStatus.error && (
+              <div className="error-banner" role="alert">
+                {dateStatus.error}
+              </div>
+            )}
+            {dateStatus.warning && (
+              <div className="warning-banner" role="status">
+                {dateStatus.warning}
+              </div>
+            )}
           </div>
           <div className="field">
             <label htmlFor="amount">Amount</label>

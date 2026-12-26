@@ -5,6 +5,7 @@ import {
   ApiError,
   getAuditLog,
   getClaim,
+  listAutoApprovedClaims,
   listFlaggedClaims,
   parseReceiptFile,
   reviewClaim,
@@ -36,7 +37,7 @@ function queueErrorMessage(err) {
       return "Cannot reach the API";
     }
     if (err.status === 403) {
-      return "You cannot view the flagged queue";
+      return "You cannot view the manager review queue";
     }
     return err.message || "Request failed. Try again.";
   }
@@ -76,6 +77,7 @@ export default function ManagerHome() {
   const navigate = useNavigate();
   const user = loadSession();
   const [claims, setClaims] = useState([]);
+  const [autoApprovedClaims, setAutoApprovedClaims] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
   const [auditEntries, setAuditEntries] = useState(null);
@@ -98,8 +100,16 @@ export default function ManagerHome() {
       return;
     }
     try {
-      const rows = await listFlaggedClaims(user.id);
-      setClaims(Array.isArray(rows) ? rows : []);
+      const [flaggedRows, autoRows] = await Promise.all([
+        listFlaggedClaims(user.id),
+        listAutoApprovedClaims(user.id),
+      ]);
+      setClaims(Array.isArray(flaggedRows) ? flaggedRows : []);
+      setAutoApprovedClaims(
+        Array.isArray(autoRows)
+          ? autoRows.filter((row) => row.employee_id !== user.id)
+          : [],
+      );
       setQueueError("");
     } catch (err) {
       setQueueError(queueErrorMessage(err));
@@ -249,6 +259,13 @@ export default function ManagerHome() {
         {submitResult && (
           <div className="success-banner" role="status">
             Claim saved as {submitResult.status} with score {submitResult.risk_score}.
+            {submitResult.status === "FLAGGED_FOR_AUDIT" &&
+            submitResult.risk_score === 0 &&
+            (!submitResult.flags || submitResult.flags.length === 0)
+              ? Number(submitResult.amount) > 1000
+                ? ` Manager approval required: claimed amount ${submitResult.currency || "INR"} ${submitResult.amount} exceeds the auto-approval limit of ${submitResult.currency || "INR"} 1000.00.`
+                : " Manager approval required: receipt was not successfully verified."
+              : ""}
             {submitResult.ai_summary ? ` ${submitResult.ai_summary}` : ""}
           </div>
         )}
@@ -262,6 +279,43 @@ export default function ManagerHome() {
           onSubmitClaim={handleSubmitClaim}
         />
         <FlaggedQueue claims={claims} selectedId={selectedId} onSelect={loadSelectedClaim} />
+        <section className="panel">
+          <h2>Auto-approved claims</h2>
+          {!autoApprovedClaims.length ? (
+            <p className="empty-state">No auto-approved claims from other employees</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="claim-table">
+                <thead>
+                  <tr>
+                    <th>Claim</th>
+                    <th>Employee</th>
+                    <th>Merchant</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {autoApprovedClaims.map((claim) => (
+                    <tr
+                      key={claim.id}
+                      className={claim.id === selectedId ? "selected" : ""}
+                      onClick={() => loadSelectedClaim(claim.id)}
+                    >
+                      <td>{claim.id}</td>
+                      <td>{claim.employee_id}</td>
+                      <td>{claim.merchant}</td>
+                      <td>{`${claim.currency || "INR"} ${claim.amount}`}</td>
+                      <td>{claim.expense_date}</td>
+                      <td>{claim.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
         <ClaimDetail claim={detail} isLoading={isDetailLoading} error={detailError} />
         <ReviewForm
           claim={detail}

@@ -32,10 +32,24 @@ export default function ClaimDetail({ claim, isLoading, error }) {
 
   const flags = Array.isArray(claim.flags) ? claim.flags : [];
   const summary = (claim.ai_summary || "").trim();
+  const needsManagerReviewNotice =
+    claim.status === "FLAGGED_FOR_AUDIT" &&
+    claim.risk_score === 0 &&
+    flags.length === 0;
+  const managerReviewReason = needsManagerReviewNotice
+    ? Number(claim.amount) > 1000
+      ? `Manager approval required: claimed amount ${claim.currency} ${claim.amount} exceeds the auto-approval limit of ${claim.currency} 1000.00.`
+      : "Manager approval required: receipt was not successfully verified."
+    : "";
 
   return (
     <section className="panel">
       <h2>Claim detail</h2>
+      {managerReviewReason && (
+        <div className="warning-banner" role="status">
+          {managerReviewReason}
+        </div>
+      )}
       <dl className="profile-grid">
         <dt>Merchant</dt>
         <dd>{claim.merchant}</dd>

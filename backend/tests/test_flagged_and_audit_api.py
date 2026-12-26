@@ -14,7 +14,7 @@ from tests.claim_dates import unique_weekday, unique_weekend
 
 
 def _weekday_travel() -> str:
-    return f"UBER TRIP #3301 - {unique_weekday()} - Total INR 1,050.00"
+    return f"UBER TRIP #3301 - {unique_weekday()} - Total INR 900.00"
 
 
 def _saturday_meal_a() -> str:

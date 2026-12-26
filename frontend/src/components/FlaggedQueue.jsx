@@ -6,15 +6,15 @@ export default function FlaggedQueue({ claims, selectedId, onSelect }) {
   if (!claims.length) {
     return (
       <section className="panel">
-        <h2>Flagged queue</h2>
-        <p className="empty-state">No claims waiting for audit</p>
+        <h2>Manager review queue</h2>
+        <p className="empty-state">No claims waiting for review</p>
       </section>
     );
   }
 
   return (
     <section className="panel">
-      <h2>Flagged queue</h2>
+      <h2>Manager review queue</h2>
       <div className="table-wrap">
         <table className="claim-table">
           <thead>

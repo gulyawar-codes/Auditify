@@ -144,6 +144,13 @@ export default function EmployeeHome() {
         {submitResult && (
           <div className="success-banner" role="status">
             Claim saved as {submitResult.status} with score {submitResult.risk_score}.
+            {submitResult.status === "FLAGGED_FOR_AUDIT" &&
+            submitResult.risk_score === 0 &&
+            (!submitResult.flags || submitResult.flags.length === 0)
+              ? Number(submitResult.amount) > 1000
+                ? ` Manager approval required: claimed amount ${submitResult.currency || "INR"} ${submitResult.amount} exceeds the auto-approval limit of ${submitResult.currency || "INR"} 1000.00.`
+                : " Manager approval required: receipt was not successfully verified."
+              : ""}
             {submitResult.ai_summary ? ` ${submitResult.ai_summary}` : ""}
           </div>
         )}

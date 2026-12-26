@@ -26,6 +26,7 @@ class RuleContext:
     parsed_expense_date: date | None = None
     parsed_amount: Decimal | None = None
     parsed_category: str | None = None
+    submission_date: date | None = None
     get_limit: Callable[[str, str], Any] | None = None
     find_duplicates: Callable[..., list[Any]] | None = None
     list_same_day_merchant_claims: Callable[..., list[Any]] | None = None

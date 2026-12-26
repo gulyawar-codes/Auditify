@@ -2,6 +2,7 @@ from app.rules.base import BasePolicyRule, RuleViolation
 from app.rules.category_cap import CategoryCapRule
 from app.rules.context import RuleContext
 from app.rules.duplicate_claim import DuplicateClaimRule
+from app.rules.late_submission import LateSubmissionRule
 from app.rules.receipt_cross_check import (
     AmountMismatchRule,
     CategoryMismatchRule,
@@ -37,6 +38,7 @@ def build_default_engine() -> PolicyEngine:
     engine.register(SplitTransactionRule())
     engine.register(WeekendSpendRule())
     engine.register(RestrictedItemRule())
+    engine.register(LateSubmissionRule())
     engine.register(AmountMismatchRule())
     engine.register(DateMismatchRule())
     engine.register(MerchantMismatchRule())

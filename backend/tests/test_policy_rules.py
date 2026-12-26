@@ -1,15 +1,26 @@
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
+from app.domain.enums import Severity
+from app.domain.reimbursement_policy import today_ist
 from app.rules.base import BasePolicyRule, RuleViolation, violation
 from app.rules.context import RuleContext, merchant_match_key
 from app.rules.engine import build_default_engine
-from app.domain.enums import Severity
 
-WEEKDAY = date(2026, 12, 4)  # Friday
-SATURDAY = date(2026, 12, 5)
+
+def _recent_date(weekend: bool) -> date:
+    today = today_ist()
+    for offset in range(30):
+        candidate = today - timedelta(days=offset)
+        if (candidate.weekday() >= 5) == weekend:
+            return candidate
+    raise RuntimeError("No matching date found in the last 30 days")
+
+
+WEEKDAY = _recent_date(weekend=False)
+SATURDAY = _recent_date(weekend=True)
 
 
 @dataclass

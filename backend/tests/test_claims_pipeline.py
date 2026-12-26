@@ -27,7 +27,7 @@ from tests.claim_submit import submit_claim
 
 
 def _weekday_travel() -> str:
-    return f"UBER TRIP #1200 - {unique_weekday()} - Total INR 1,200.00"
+    return f"UBER TRIP #1200 - {unique_weekday()} - Total INR 900.00"
 
 
 def _saturday_meal() -> str:
@@ -154,7 +154,7 @@ def test_second_taj_cafe_meal_triggers_split(client: TestClient) -> None:
 def test_identical_second_submit_is_duplicate(client: TestClient) -> None:
     _require_postgres()
     created_ids: list[int] = []
-    text_value = f"UBER TRIP #777 - {unique_weekday()} - Total INR 1,100.00"
+    text_value = f"UBER TRIP #777 - {unique_weekday()} - Total INR 900.00"
     try:
         first = submit_claim(client, 102, text_value)
         second = submit_claim(client, 102, text_value)

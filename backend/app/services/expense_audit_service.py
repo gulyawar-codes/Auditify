@@ -1,3 +1,5 @@
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 from fastapi import HTTPException, UploadFile, status
@@ -8,6 +10,11 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.exceptions import not_found_exception
 from app.domain.enums import ClaimStatus, Grade
+from app.domain.reimbursement_policy import (
+    AUTO_APPROVAL_LIMIT,
+    today_ist,
+    validate_submission_date,
+)
 from app.models.audit_flag import AuditFlag
 from app.models.claim_audit_log import ClaimAuditLog
 from app.models.employee import Employee
@@ -22,6 +29,7 @@ from app.repositories.employee_repository import EmployeeRepository
 from app.repositories.expense_repository import ExpenseRepository
 from app.repositories.policy_repository import PolicyRepository
 from app.repositories.receipt_repository import ReceiptRepository
+from app.rules.base import RuleViolation
 from app.rules.context import RuleContext
 from app.rules.engine import PolicyEngine
 from app.schemas.claims import (
@@ -49,10 +57,78 @@ class _MemoryUpload:
         self.data = data
 
 
-def auto_decision_status(score: int) -> str:
-    if score == 0:
+def _is_receipt_verified(
+    *,
+    amount: Decimal,
+    expense_date: date,
+    parse_status: str | None,
+    parsed_amount: Decimal | None,
+    parsed_expense_date: date | None,
+) -> bool:
+    return (
+        parse_status == "PARSED"
+        and parsed_amount is not None
+        and parsed_expense_date is not None
+        and parsed_amount == amount
+        and parsed_expense_date == expense_date
+    )
+
+
+def auto_decision_status(
+    score: int,
+    *,
+    amount: Decimal,
+    parse_status: str | None,
+    violations: list[RuleViolation],
+    parsed_amount: Decimal | None,
+    parsed_expense_date: date | None,
+    expense_date: date,
+) -> str:
+    receipt_verified = _is_receipt_verified(
+        amount=amount,
+        expense_date=expense_date,
+        parse_status=parse_status,
+        parsed_amount=parsed_amount,
+        parsed_expense_date=parsed_expense_date,
+    )
+    if (
+        score == 0
+        and not violations
+        and receipt_verified
+        and amount <= AUTO_APPROVAL_LIMIT
+    ):
         return ClaimStatus.AUTO_APPROVED
     return ClaimStatus.FLAGGED_FOR_AUDIT
+
+
+def _decision_audit_note(
+    final_status: str,
+    *,
+    score: int,
+    amount: Decimal,
+    parse_status: str | None,
+    violations: list[RuleViolation],
+    parsed_amount: Decimal | None,
+    parsed_expense_date: date | None,
+    expense_date: date,
+) -> str:
+    if final_status == ClaimStatus.AUTO_APPROVED or violations or score > 0:
+        return "Automatic audit decision"
+    receipt_verified = _is_receipt_verified(
+        amount=amount,
+        expense_date=expense_date,
+        parse_status=parse_status,
+        parsed_amount=parsed_amount,
+        parsed_expense_date=parsed_expense_date,
+    )
+    if not receipt_verified:
+        return "Manager approval required: receipt was not successfully verified"
+    if amount > AUTO_APPROVAL_LIMIT:
+        return (
+            f"Manager approval required: claimed amount INR {amount:.2f} "
+            f"exceeds the auto-approval limit of INR {AUTO_APPROVAL_LIMIT:.2f}"
+        )
+    return "Automatic audit decision"
 
 
 class ExpenseAuditService:
@@ -133,6 +209,8 @@ class ExpenseAuditService:
     def submit_hybrid(self, payload: ClaimCreateHybrid) -> ClaimResponse:
         employee = self._require_employee(payload.employee_id)
         receipt = self._require_receipt(payload.receipt_id, payload.employee_id)
+        submission_date = today_ist()
+        validate_submission_date(payload.expense_date, submission_date)
         claim = ExpenseClaim(
             employee_id=payload.employee_id,
             merchant=payload.merchant,
@@ -155,7 +233,7 @@ class ExpenseAuditService:
             risk_score=0,
             ai_summary=None,
         )
-        response = self._save_and_decide(claim, employee)
+        response = self._save_and_decide(claim, employee, submission_date=submission_date)
         try:
             receipt.consumed_claim_id = response.id
             self.session.commit()
@@ -505,7 +583,16 @@ class ExpenseAuditService:
                 detail="Receipt could not be parsed",
             ) from exc
 
-    def _save_and_decide(self, claim: ExpenseClaim, employee: Employee) -> ClaimResponse:
+    def _save_and_decide(
+        self,
+        claim: ExpenseClaim,
+        employee: Employee,
+        *,
+        submission_date: date | None = None,
+    ) -> ClaimResponse:
+        effective_submission_date = (
+            submission_date if submission_date is not None else today_ist()
+        )
         try:
             actor = self.employee_repo.get_by_id(SYSTEM_ACTOR_ID)
             if actor is None:
@@ -531,6 +618,7 @@ class ExpenseAuditService:
                 parsed_expense_date=saved.parsed_expense_date,
                 parsed_amount=saved.parsed_amount,
                 parsed_category=saved.parsed_category,
+                submission_date=effective_submission_date,
                 get_limit=self.policy_repo.get_limit,
                 find_duplicates=self.expense_repo.find_duplicates,
                 list_same_day_merchant_claims=self.expense_repo.list_same_day_merchant_claims,
@@ -550,7 +638,25 @@ class ExpenseAuditService:
                     )
                 )
 
-            final_status = auto_decision_status(score)
+            final_status = auto_decision_status(
+                score,
+                amount=saved.amount,
+                parse_status=saved.parse_status,
+                violations=violations,
+                parsed_amount=saved.parsed_amount,
+                parsed_expense_date=saved.parsed_expense_date,
+                expense_date=saved.expense_date,
+            )
+            decision_note = _decision_audit_note(
+                final_status,
+                score=score,
+                amount=saved.amount,
+                parse_status=saved.parse_status,
+                violations=violations,
+                parsed_amount=saved.parsed_amount,
+                parsed_expense_date=saved.parsed_expense_date,
+                expense_date=saved.expense_date,
+            )
             saved.risk_score = score
             self.state_machine.transition(saved, final_status)
             if score > 0:
@@ -573,7 +679,7 @@ class ExpenseAuditService:
                     from_status=ClaimStatus.SUBMITTED,
                     to_status=final_status,
                     actor_id=SYSTEM_ACTOR_ID,
-                    note="Automatic audit decision",
+                    note=decision_note,
                 )
             )
             self.session.commit()

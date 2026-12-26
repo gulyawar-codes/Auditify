@@ -5,6 +5,7 @@ import {
   ApiError,
   getClaim,
   listClaims,
+  logout,
   parseReceiptFile,
   submitClaim,
 } from "../api/client";
@@ -12,6 +13,7 @@ import { clearSession, loadSession } from "../auth/session";
 import ClaimDetail from "../components/ClaimDetail";
 import ClaimList from "../components/ClaimList";
 import ClaimSubmitForm from "../components/ClaimSubmitForm";
+import { claimStatusLabel } from "../claimStatus";
 
 function errorMessage(err) {
   if (err instanceof ApiError) {
@@ -56,7 +58,8 @@ export default function EmployeeHome() {
     loadClaims();
   }, [user?.id]);
 
-  function handleLogout() {
+  async function handleLogout() {
+    await logout();
     clearSession();
     navigate("/login", { replace: true });
   }
@@ -143,7 +146,7 @@ export default function EmployeeHome() {
         )}
         {submitResult && (
           <div className="success-banner" role="status">
-            Claim saved as {submitResult.status} with score {submitResult.risk_score}.
+            Claim saved as {claimStatusLabel(submitResult.status)} with score {submitResult.risk_score}.
             {submitResult.status === "FLAGGED_FOR_AUDIT" &&
             submitResult.risk_score === 0 &&
             (!submitResult.flags || submitResult.flags.length === 0)

@@ -5,7 +5,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import not_found_exception
-from app.domain.enums import Grade
+from app.domain.enums import Role
+from app.domain.roles import role_of
 from app.models.employee import Employee
 from app.models.policy_limit import PolicyLimit
 from app.models.policy_limit_change import PolicyLimitChange
@@ -83,6 +84,11 @@ class PolicyService:
         policy_id: int,
         payload: PolicyLimitUpdateRequest,
     ) -> PolicyLimitResponse:
+        if payload.manager_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or missing token",
+            )
         self._require_manager(payload.manager_id)
         try:
             policy = self.policy_repo.get_by_id_for_update(policy_id)
@@ -149,7 +155,7 @@ class PolicyService:
             ) from exc
         if actor is None:
             raise not_found_exception("Employee not found")
-        if actor.id == SYSTEM_ACTOR_ID or actor.grade != Grade.MANAGER:
+        if actor.id == SYSTEM_ACTOR_ID or role_of(actor) != Role.MANAGER:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Only a manager can access policy settings",

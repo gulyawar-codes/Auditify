@@ -12,13 +12,18 @@ STATUSES = [
     ClaimStatus.AUTO_APPROVED,
     ClaimStatus.FLAGGED_FOR_AUDIT,
     ClaimStatus.MANAGER_APPROVED,
+    ClaimStatus.PENDING_FINANCE,
+    ClaimStatus.FINANCE_APPROVED,
     ClaimStatus.REJECTED,
 ]
 LEGAL_TRANSITIONS = [
     (ClaimStatus.SUBMITTED, ClaimStatus.AUTO_APPROVED),
     (ClaimStatus.SUBMITTED, ClaimStatus.FLAGGED_FOR_AUDIT),
     (ClaimStatus.FLAGGED_FOR_AUDIT, ClaimStatus.MANAGER_APPROVED),
+    (ClaimStatus.FLAGGED_FOR_AUDIT, ClaimStatus.PENDING_FINANCE),
     (ClaimStatus.FLAGGED_FOR_AUDIT, ClaimStatus.REJECTED),
+    (ClaimStatus.PENDING_FINANCE, ClaimStatus.FINANCE_APPROVED),
+    (ClaimStatus.PENDING_FINANCE, ClaimStatus.REJECTED),
 ]
 ILLEGAL_TRANSITIONS = [
     (ClaimStatus.SUBMITTED, ClaimStatus.SUBMITTED),
@@ -42,6 +47,12 @@ ILLEGAL_TRANSITIONS = [
     (ClaimStatus.REJECTED, ClaimStatus.FLAGGED_FOR_AUDIT),
     (ClaimStatus.REJECTED, ClaimStatus.MANAGER_APPROVED),
     (ClaimStatus.REJECTED, ClaimStatus.REJECTED),
+    (ClaimStatus.PENDING_FINANCE, ClaimStatus.MANAGER_APPROVED),
+    (ClaimStatus.PENDING_FINANCE, ClaimStatus.PENDING_FINANCE),
+    (ClaimStatus.FINANCE_APPROVED, ClaimStatus.REJECTED),
+    (ClaimStatus.FINANCE_APPROVED, ClaimStatus.FINANCE_APPROVED),
+    (ClaimStatus.MANAGER_APPROVED, ClaimStatus.PENDING_FINANCE),
+    (ClaimStatus.FLAGGED_FOR_AUDIT, ClaimStatus.FINANCE_APPROVED),
     ("FOO", ClaimStatus.REJECTED),
     (ClaimStatus.FLAGGED_FOR_AUDIT, "DONE"),
     ("", ClaimStatus.REJECTED),

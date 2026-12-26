@@ -7,6 +7,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 LATE_AFTER_DAYS = 30
 MAX_CLAIM_AGE_DAYS = 60
 AUTO_APPROVAL_LIMIT = Decimal("1000.00")
+FINANCE_REVIEW_THRESHOLD = Decimal("5000.00")
 
 
 def today_ist() -> date:

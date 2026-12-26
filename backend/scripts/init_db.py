@@ -23,6 +23,11 @@ def init_db() -> list[str]:
 
 LEGACY_PRESERVATION_REASON = "Existing claim preserved during E05 migration"
 PROJ_503_MIGRATION = "PROJ-503-company-limits"
+PROJ_505_MIGRATION = "PROJ-505-finance-review"
+CLAIM_STATUS_CHECK = (
+    "status IN ('SUBMITTED', 'AUTO_APPROVED', 'FLAGGED_FOR_AUDIT', "
+    "'MANAGER_APPROVED', 'PENDING_FINANCE', 'FINANCE_APPROVED', 'REJECTED')"
+)
 
 
 def _migrate_e05_schema() -> None:
@@ -90,6 +95,103 @@ def _migrate_e05_schema() -> None:
                 text("INSERT INTO schema_migrations (name) VALUES (:name)"),
                 {"name": PROJ_503_MIGRATION},
             )
+
+        _migrate_proj_505(connection)
+        _migrate_proj_511(connection)
+
+
+def _migrate_proj_505(connection) -> None:
+    connection.execute(text("ALTER TABLE employees ADD COLUMN IF NOT EXISTS role VARCHAR(20)"))
+    connection.execute(
+        text(
+            "UPDATE employees SET role = 'MANAGER' "
+            "WHERE grade = 'MANAGER' AND (role IS NULL OR role = '')"
+        )
+    )
+    connection.execute(
+        text(
+            "UPDATE employees SET role = 'EMPLOYEE' "
+            "WHERE role IS NULL OR role = ''"
+        )
+    )
+    connection.execute(text("ALTER TABLE employees ALTER COLUMN role SET NOT NULL"))
+    connection.execute(text("ALTER TABLE employees DROP CONSTRAINT IF EXISTS ck_employees_role"))
+    connection.execute(
+        text(
+            "ALTER TABLE employees ADD CONSTRAINT ck_employees_role "
+            "CHECK (role IN ('EMPLOYEE', 'MANAGER', 'FINANCE'))"
+        )
+    )
+    connection.execute(
+        text(
+            "ALTER TABLE expense_claims ADD COLUMN IF NOT EXISTS "
+            "manager_approved_by INTEGER REFERENCES employees(id)"
+        )
+    )
+    status_constraints = connection.execute(
+        text(
+            """
+            SELECT con.conname
+            FROM pg_constraint con
+            JOIN pg_class rel ON rel.oid = con.conrelid
+            WHERE rel.relname = 'expense_claims'
+              AND con.contype = 'c'
+              AND pg_get_constraintdef(con.oid) ILIKE '%status%'
+              AND pg_get_constraintdef(con.oid) NOT ILIKE '%parse_status%'
+            """
+        )
+    ).fetchall()
+    for (constraint_name,) in status_constraints:
+        connection.execute(
+            text(f'ALTER TABLE expense_claims DROP CONSTRAINT IF EXISTS "{constraint_name}"')
+        )
+    connection.execute(
+        text("ALTER TABLE expense_claims DROP CONSTRAINT IF EXISTS ck_expense_claims_status")
+    )
+    connection.execute(
+        text(
+            "ALTER TABLE expense_claims ADD CONSTRAINT ck_expense_claims_status "
+            f"CHECK ({CLAIM_STATUS_CHECK})"
+        )
+    )
+
+    already_applied = connection.execute(
+        text("SELECT 1 FROM schema_migrations WHERE name = :name"),
+        {"name": PROJ_505_MIGRATION},
+    ).first()
+    if already_applied is None:
+        connection.execute(
+            text(
+                """
+                UPDATE expense_claims c
+                SET manager_approved_by = log.actor_id
+                FROM claim_audit_log log
+                WHERE c.manager_approved_by IS NULL
+                  AND log.claim_id = c.id
+                  AND log.from_status = 'FLAGGED_FOR_AUDIT'
+                  AND log.to_status = 'MANAGER_APPROVED'
+                """
+            )
+        )
+        connection.execute(
+            text("INSERT INTO schema_migrations (name) VALUES (:name)"),
+            {"name": PROJ_505_MIGRATION},
+        )
+
+
+def _migrate_proj_511(connection) -> None:
+    connection.execute(
+        text("ALTER TABLE employees ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255)")
+    )
+    connection.execute(
+        text(
+            "ALTER TABLE employees ADD COLUMN IF NOT EXISTS "
+            "is_active BOOLEAN NOT NULL DEFAULT TRUE"
+        )
+    )
+    connection.execute(
+        text("UPDATE employees SET is_active = TRUE WHERE is_active IS NULL")
+    )
 
 
 def _migrate_hybrid_schema() -> None:

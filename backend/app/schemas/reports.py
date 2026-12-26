@@ -66,6 +66,7 @@ class TopFlagsResponse(BaseModel):
                 ],
                 "average_turnaround_hours": 1.25,
                 "pending_review_count": 0,
+                "pending_finance_count": 0,
                 "decided_review_count": 1,
             }
         }
@@ -75,4 +76,5 @@ class TopFlagsResponse(BaseModel):
     most_triggered_rules: list[TriggeredRule]
     average_turnaround_hours: float | None
     pending_review_count: int
+    pending_finance_count: int
     decided_review_count: int

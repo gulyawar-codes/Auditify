@@ -1,3 +1,5 @@
+import { claimStatusLabel } from "../claimStatus";
+
 function formatTimestamp(value) {
   if (!value) {
     return "";
@@ -58,7 +60,7 @@ export default function AuditLog({ entries, isLoading, error }) {
             <div>
               <strong>{entry.actor_name || "Unknown actor"}</strong>
               {" · "}
-              {entry.from_status || "—"} → {entry.to_status}
+              {claimStatusLabel(entry.from_status) || "—"} → {claimStatusLabel(entry.to_status)}
             </div>
             {entry.note ? <div className="audit-note">{entry.note}</div> : null}
           </li>

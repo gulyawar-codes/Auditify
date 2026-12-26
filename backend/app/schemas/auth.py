@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 MAX_EMAIL_LENGTH = 180
 
@@ -6,10 +6,13 @@ MAX_EMAIL_LENGTH = 180
 class LoginRequest(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
-        json_schema_extra={"example": {"email": "e102@company.com"}},
+        json_schema_extra={
+            "example": {"email": "e102@company.com", "password": "DemoPass123!"}
+        },
     )
 
     email: EmailStr
+    password: str = Field(..., min_length=1)
 
     @field_validator("email", mode="before")
     @classmethod
@@ -23,24 +26,45 @@ class LoginRequest(BaseModel):
             return stripped
         return value
 
+    @field_validator("password")
+    @classmethod
+    def password_must_not_be_blank(cls, value: str) -> str:
+        if value is None or not str(value).strip():
+            raise ValueError("password is required")
+        return value
 
-class LoginResponse(BaseModel):
-    model_config = ConfigDict(
-        json_schema_extra={
-            "example": {
-                "id": 102,
-                "name": "Rahul Mehta",
-                "email": "e102@company.com",
-                "grade": "JUNIOR",
-                "department": "Sales",
-                "role": "EMPLOYEE",
-            }
-        }
-    )
 
+class UserProfile(BaseModel):
     id: int
     name: str
     email: EmailStr
     grade: str
     department: str
     role: str
+
+
+class LoginResponse(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "access_token": "<jwt>",
+                "token_type": "bearer",
+                "user": {
+                    "id": 102,
+                    "name": "Rahul Mehta",
+                    "email": "e102@company.com",
+                    "grade": "JUNIOR",
+                    "department": "Sales",
+                    "role": "EMPLOYEE",
+                },
+            }
+        }
+    )
+
+    access_token: str
+    token_type: str = "bearer"
+    user: UserProfile
+
+
+class LogoutResponse(BaseModel):
+    detail: str = "Logged out"

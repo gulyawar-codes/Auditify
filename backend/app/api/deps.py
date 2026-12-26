@@ -1,5 +1,9 @@
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+
+from app.core.security import decode_access_token
 
 from app.core.config import get_settings
 from app.db.session import get_db
@@ -9,6 +13,7 @@ from app.repositories.audit_flag_repository import AuditFlagRepository
 from app.repositories.audit_log_repository import AuditLogRepository
 from app.repositories.employee_repository import EmployeeRepository
 from app.repositories.expense_repository import ExpenseRepository
+from app.repositories.finance_repository import FinanceRepository
 from app.repositories.policy_repository import PolicyRepository
 from app.repositories.receipt_repository import ReceiptRepository
 from app.repositories.report_repository import ReportRepository
@@ -16,10 +21,14 @@ from app.rules.engine import build_default_engine
 from app.scoring.risk_scorer import RiskScorer
 from app.services.auth_service import AuthService
 from app.services.expense_audit_service import ExpenseAuditService
+from app.services.finance_service import FinanceService
 from app.services.policy_service import PolicyService
 from app.services.report_export_service import ReportExportService
 from app.services.report_service import ReportService
+from app.models.employee import Employee
 from app.summarizers.factory import build_audit_summarizer
+
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_employee_repository(db: Session = Depends(get_db)) -> EmployeeRepository:
@@ -28,6 +37,10 @@ def get_employee_repository(db: Session = Depends(get_db)) -> EmployeeRepository
 
 def get_expense_repository(db: Session = Depends(get_db)) -> ExpenseRepository:
     return ExpenseRepository(db)
+
+
+def get_finance_repository(db: Session = Depends(get_db)) -> FinanceRepository:
+    return FinanceRepository(db)
 
 
 def get_policy_repository(db: Session = Depends(get_db)) -> PolicyRepository:
@@ -54,6 +67,34 @@ def get_auth_service(
     employee_repo: EmployeeRepository = Depends(get_employee_repository),
 ) -> AuthService:
     return AuthService(employee_repo)
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    employee_repo: EmployeeRepository = Depends(get_employee_repository),
+) -> Employee:
+    unauthorized = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or missing token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+        raise unauthorized
+    try:
+        payload = decode_access_token(credentials.credentials)
+        employee_id = int(payload.get("sub"))
+    except Exception as exc:
+        raise unauthorized from exc
+    try:
+        employee = employee_repo.get_by_id(employee_id)
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Database error",
+        ) from exc
+    if employee is None or not employee.is_active:
+        raise unauthorized
+    return employee
 
 
 def get_policy_service(
@@ -125,6 +166,26 @@ def get_expense_audit_service(
     )
 
 
+def get_finance_service(
+    db: Session = Depends(get_db),
+    employee_repo: EmployeeRepository = Depends(get_employee_repository),
+    expense_repo: ExpenseRepository = Depends(get_expense_repository),
+    finance_repo: FinanceRepository = Depends(get_finance_repository),
+    audit_flag_repo: AuditFlagRepository = Depends(get_audit_flag_repository),
+    audit_log_repo: AuditLogRepository = Depends(get_audit_log_repository),
+    claim_serializer: ExpenseAuditService = Depends(get_expense_audit_service),
+) -> FinanceService:
+    return FinanceService(
+        session=db,
+        employee_repo=employee_repo,
+        expense_repo=expense_repo,
+        finance_repo=finance_repo,
+        audit_flag_repo=audit_flag_repo,
+        audit_log_repo=audit_log_repo,
+        claim_serializer=claim_serializer,
+    )
+
+
 __all__ = [
     "get_db",
     "get_employee_repository",
@@ -135,6 +196,8 @@ __all__ = [
     "get_receipt_parser",
     "get_ocr_reader",
     "get_expense_audit_service",
+    "get_finance_repository",
+    "get_finance_service",
     "get_report_repository",
     "get_report_service",
     "get_report_export_service",

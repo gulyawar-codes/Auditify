@@ -7,6 +7,7 @@ import {
   getClaim,
   listAutoApprovedClaims,
   listFlaggedClaims,
+  logout,
   parseReceiptFile,
   reviewClaim,
   submitClaim,
@@ -17,6 +18,7 @@ import ClaimDetail from "../components/ClaimDetail";
 import ClaimSubmitForm from "../components/ClaimSubmitForm";
 import FlaggedQueue from "../components/FlaggedQueue";
 import ReviewForm from "../components/ReviewForm";
+import { claimStatusLabel } from "../claimStatus";
 
 function errorMessage(err) {
   if (err instanceof ApiError) {
@@ -120,7 +122,8 @@ export default function ManagerHome() {
     loadQueue();
   }, [user?.id]);
 
-  function handleLogout() {
+  async function handleLogout() {
+    await logout();
     clearSession();
     navigate("/login", { replace: true });
   }
@@ -261,7 +264,7 @@ export default function ManagerHome() {
         )}
         {submitResult && (
           <div className="success-banner" role="status">
-            Claim saved as {submitResult.status} with score {submitResult.risk_score}.
+            Claim saved as {claimStatusLabel(submitResult.status)} with score {submitResult.risk_score}.
             {submitResult.status === "FLAGGED_FOR_AUDIT" &&
             submitResult.risk_score === 0 &&
             (!submitResult.flags || submitResult.flags.length === 0)
@@ -311,7 +314,7 @@ export default function ManagerHome() {
                       <td>{claim.merchant}</td>
                       <td>{`${claim.currency || "INR"} ${claim.amount}`}</td>
                       <td>{claim.expense_date}</td>
-                      <td>{claim.status}</td>
+                      <td>{claimStatusLabel(claim.status)}</td>
                     </tr>
                   ))}
                 </tbody>

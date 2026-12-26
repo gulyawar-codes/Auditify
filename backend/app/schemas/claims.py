@@ -21,7 +21,7 @@ class ReceiptParseJson(BaseModel):
         },
     )
 
-    employee_id: int
+    employee_id: int | None = None
     raw_text: str
 
     @field_validator("raw_text")
@@ -69,7 +69,7 @@ class ClaimCreateHybrid(BaseModel):
         },
     )
 
-    employee_id: int
+    employee_id: int | None = None
     receipt_id: int
     merchant: str
     expense_date: date
@@ -152,7 +152,7 @@ class ReviewRequest(BaseModel):
         },
     )
 
-    manager_id: int
+    manager_id: int | None = None
     decision: Literal["APPROVE", "REJECT"]
     note: str = Field(..., max_length=1000)
 
@@ -185,6 +185,7 @@ class ClaimResponse(BaseModel):
                 "claimed_amount": "1850.00",
                 "payable_amount": "1850.00",
                 "reimbursement_reason": "Within the INR 3000.00 per person CAB_FUEL limit.",
+                "manager_approved_by": None,
                 "currency": "INR",
                 "category": "CAB_FUEL",
                 "no_of_people": 1,
@@ -209,6 +210,7 @@ class ClaimResponse(BaseModel):
     claimed_amount: Decimal
     payable_amount: Decimal
     reimbursement_reason: str
+    manager_approved_by: int | None = None
     currency: str
     category: str
     no_of_people: int = 1

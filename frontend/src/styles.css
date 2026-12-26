@@ -173,6 +173,11 @@ body {
   color: #5b21b6;
 }
 
+.badge-finance {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
 .employee-shell {
   align-items: flex-start;
 }

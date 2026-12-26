@@ -1,3 +1,4 @@
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.deps import get_ocr_reader
 from app.core.config import get_settings
 from app.db.session import SessionLocal
+from app.domain.reimbursement_policy import today_ist
 from app.main import create_app
 from app.models.audit_flag import AuditFlag
 from app.models.claim_audit_log import ClaimAuditLog
@@ -23,6 +25,25 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures" / "receipts"
 def _uber_text(expense_date: str | None = None) -> str:
     day = expense_date or unique_weekday()
     return f"UBER TRIP #9921 - {day} - Total INR 1,850.00"
+
+
+def _unused_weekday_for_employee(employee_id: int) -> str:
+    session = SessionLocal()
+    try:
+        used = {
+            row[0].isoformat()
+            for row in session.query(ExpenseClaim.expense_date)
+            .filter(ExpenseClaim.employee_id == employee_id)
+            .all()
+        }
+    finally:
+        session.close()
+    today = today_ist()
+    for offset in range(30):
+        candidate = today - timedelta(days=offset)
+        if candidate.weekday() < 5 and candidate.isoformat() not in used:
+            return candidate.isoformat()
+    return unique_weekday()
 
 
 def _postgres_is_reachable() -> bool:
@@ -111,8 +132,9 @@ def test_json_uber_sample_saves_submitted_claim(client: TestClient) -> None:
 
 def test_unknown_employee_returns_404(client: TestClient) -> None:
     _require_postgres()
+    client._skip_test_auth = True
     response = parse_receipt_text(client, 9999, _uber_text())
-    assert response.status_code == 404
+    assert response.status_code == 401
 
 
 def test_blank_text_returns_422(client: TestClient) -> None:
@@ -177,8 +199,9 @@ def test_get_returns_only_requested_employee_claims(client: TestClient) -> None:
 
 
 def test_get_missing_employee_id_returns_422(client: TestClient) -> None:
+    client._skip_test_auth = True
     response = client.get("/api/claims")
-    assert response.status_code == 422
+    assert response.status_code == 401
 
 
 def test_get_unknown_employee_returns_404(client: TestClient) -> None:
@@ -190,7 +213,7 @@ def test_get_unknown_employee_returns_404(client: TestClient) -> None:
 def test_multipart_sample_saves_path_and_hash(client: TestClient) -> None:
     _require_postgres()
     app = client.app
-    receipt_text = _uber_text()
+    receipt_text = _uber_text(_unused_weekday_for_employee(102))
     app.dependency_overrides[get_ocr_reader] = lambda: _StubOcr(receipt_text)
     created_ids: list[int] = []
     sample = FIXTURES_DIR / "receipt_sample.png"

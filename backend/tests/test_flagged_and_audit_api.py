@@ -281,8 +281,9 @@ def test_rejected_claim_leaves_flagged_queue(client: TestClient) -> None:
 
 
 def test_missing_viewer_id_returns_422(client: TestClient) -> None:
+    client._skip_test_auth = True
     response = client.get("/api/claims", params={"employee_id": 102})
-    assert response.status_code == 422
+    assert response.status_code == 401
 
 
 def test_lowercase_status_returns_422(client: TestClient) -> None:

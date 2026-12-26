@@ -38,7 +38,7 @@ class ExpenseClaim(Base):
         ),
         CheckConstraint(
             "status IN ('SUBMITTED', 'AUTO_APPROVED', 'FLAGGED_FOR_AUDIT', "
-            "'MANAGER_APPROVED', 'REJECTED')",
+            "'MANAGER_APPROVED', 'PENDING_FINANCE', 'FINANCE_APPROVED', 'REJECTED')",
             name="ck_expense_claims_status",
         ),
         CheckConstraint(
@@ -74,6 +74,11 @@ class ExpenseClaim(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     payable_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     reimbursement_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    manager_approved_by: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("employees.id"),
+        nullable=True,
+    )
     currency: Mapped[str] = mapped_column(
         CHAR(3),
         nullable=False,

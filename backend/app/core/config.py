@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     tesseract_cmd: str = ""
     upload_dir: str = "uploads"
     max_upload_mb: int = 10
+    jwt_secret: str = "change-me-in-local-env"
+    jwt_expire_minutes: int = 60
 
     @property
     def cors_origins_list(self) -> list[str]:

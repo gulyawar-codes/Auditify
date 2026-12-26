@@ -82,9 +82,9 @@ The person named on the claimant's `manager_id`.
 
 View claims from their reports that are waiting for review
 
-Approve a clean claim up to ₹25,000, or reject it (a note is mandatory)
+Approve a clean claim up to ₹5,000, or reject it (a note is mandatory)
 
-Send a risky claim, or a clean claim above ₹25,000, to Finance
+Send a risky claim, or a clean claim above ₹5,000, to Finance
 
 View the audit log of those claims
 
@@ -200,9 +200,9 @@ Approves or rejects with a mandatory note
 
 System checks the guards (must be the reporting manager, not own claim, not already decided)
 
-A clean claim up to ₹25,000 becomes `MANAGER_APPROVED`
+A clean claim up to ₹5,000 becomes `MANAGER_APPROVED`
 
-A claim above ₹25,000, or any claim with risk above 0, becomes `PENDING_FINANCE`
+A claim above ₹5,000, or any claim with risk above 0, becomes `PENDING_FINANCE`
 
 Finance approves it as `FINANCE_APPROVED` or rejects it. Finance cannot be the claimant or the approving manager.
 
@@ -266,7 +266,7 @@ No self-approval
 
 Notes required on every human decision
 
-Clean claims above ₹1,000 and up to ₹25,000 can end at manager approval
+Clean claims above ₹1,000 and up to ₹5,000 can end at manager approval
 
 Larger or risky claims need Finance approval
 ## 6. Immutable Audit Trail
@@ -729,7 +729,7 @@ Source: `backend/app/scoring/risk_scorer.py` & `backend/app/services/expense_aud
 - **Total risk score:** Sum of weights of all triggered rules, capped at `100` (`min(100, total)`).
 - **Auto-approval:** claimed total at most ₹1,000, no rule violations, score 0, and a successfully parsed receipt whose amount and date match the claim. The reporting manager is notified.
 - **Otherwise:** `FLAGGED_FOR_AUDIT`, even when the score is 0 because the amount is above ₹1,000.
-- **Reporting manager:** a clean claim up to ₹25,000 becomes `MANAGER_APPROVED`. A larger claim, or any claim with risk above 0, becomes `PENDING_FINANCE`.
+- **Reporting manager:** a clean claim up to ₹5,000 becomes `MANAGER_APPROVED`. A larger claim, or any claim with risk above 0, becomes `PENDING_FINANCE`.
 - **Finance:** `FINANCE_APPROVED` or `REJECTED`.
 - **Key rule:** AI never decides approval or rejection. Deterministic rules and the approval thresholds do.
 

@@ -76,7 +76,7 @@ class PolicyLimitUpdateRequest(BaseModel):
         },
     )
 
-    manager_id: int
+    manager_id: int | None = None
     max_amount: Decimal
     allow_weekend: StrictBool
     reason: str = Field(..., max_length=500)

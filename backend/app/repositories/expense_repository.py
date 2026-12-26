@@ -20,6 +20,14 @@ class ExpenseRepository:
     def get_by_id(self, claim_id: int) -> ExpenseClaim | None:
         return self.session.get(ExpenseClaim, claim_id)
 
+    def get_by_id_for_update(self, claim_id: int) -> ExpenseClaim | None:
+        stmt = (
+            select(ExpenseClaim)
+            .where(ExpenseClaim.id == claim_id)
+            .with_for_update()
+        )
+        return self.session.scalars(stmt).first()
+
     def list_by_employee(self, employee_id: int) -> list[ExpenseClaim]:
         stmt = (
             select(ExpenseClaim)

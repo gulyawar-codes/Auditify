@@ -4,7 +4,8 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.exceptions import not_found_exception
-from app.domain.enums import Grade
+from app.domain.enums import Role
+from app.domain.roles import role_of
 from app.models.employee import Employee
 from app.repositories.employee_repository import EmployeeRepository
 from app.repositories.report_repository import ReportRepository
@@ -14,7 +15,7 @@ MONTH_PATTERN = re.compile(r"^\d{4}-\d{2}$")
 
 
 class ReportService:
-    """Read-only manager reports. Never updates claims, flags, or audit rows."""
+    """Read-only manager and Finance reports. Never updates claims, flags, or audit rows."""
 
     def __init__(
         self,
@@ -24,7 +25,7 @@ class ReportService:
         self.employee_repo = employee_repo
         self.report_repo = report_repo
 
-    def require_manager(self, viewer_id: int) -> Employee:
+    def require_report_viewer(self, viewer_id: int) -> Employee:
         try:
             viewer = self.employee_repo.get_by_id(viewer_id)
         except SQLAlchemyError as exc:
@@ -34,10 +35,10 @@ class ReportService:
             ) from exc
         if viewer is None:
             raise not_found_exception("Viewer not found")
-        if viewer.grade != Grade.MANAGER:
+        if role_of(viewer) not in {Role.MANAGER, Role.FINANCE}:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only a manager can view reports",
+                detail="Only a manager or Finance user can view reports",
             )
         return viewer
 
@@ -46,7 +47,7 @@ class ReportService:
         viewer_id: int,
         month: str | None = None,
     ) -> MonthlySpendResponse:
-        self.require_manager(viewer_id)
+        self.require_report_viewer(viewer_id)
         validated_month = self._validate_month(month)
         try:
             rows = self.report_repo.monthly_spend(validated_month)
@@ -58,11 +59,11 @@ class ReportService:
         return MonthlySpendResponse(rows=rows)
 
     def top_flags(self, viewer_id: int) -> TopFlagsResponse:
-        self.require_manager(viewer_id)
+        self.require_report_viewer(viewer_id)
         try:
             employees = self.report_repo.top_flagged_employees()
             rules = self.report_repo.most_triggered_rules()
-            average_hours, pending_count, decided_count = (
+            average_hours, pending_count, pending_finance_count, decided_count = (
                 self.report_repo.turnaround_stats()
             )
         except SQLAlchemyError as exc:
@@ -75,8 +76,19 @@ class ReportService:
             most_triggered_rules=rules,
             average_turnaround_hours=average_hours,
             pending_review_count=pending_count,
+            pending_finance_count=pending_finance_count,
             decided_review_count=decided_count,
         )
+
+    def claim_register(self, viewer_id: int) -> list[dict[str, object]]:
+        self.require_report_viewer(viewer_id)
+        try:
+            return self.report_repo.claim_register()
+        except SQLAlchemyError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Database error",
+            ) from exc
 
     def _validate_month(self, month: str | None) -> str | None:
         if month is None:

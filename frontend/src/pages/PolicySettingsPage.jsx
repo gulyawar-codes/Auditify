@@ -5,6 +5,7 @@ import {
   ApiError,
   listPolicyLimitChanges,
   listPolicyLimits,
+  logout,
   updatePolicyLimit,
 } from "../api/client";
 import { clearSession, loadSession } from "../auth/session";
@@ -86,7 +87,8 @@ export default function PolicySettingsPage() {
     loadAll();
   }, [user?.id]);
 
-  function handleLogout() {
+  async function handleLogout() {
+    await logout();
     clearSession();
     navigate("/login", { replace: true });
   }

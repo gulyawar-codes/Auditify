@@ -25,7 +25,7 @@ class ReportRepository:
                    COUNT(*) AS claim_count
             FROM expense_claims c
             JOIN employees e ON e.id = c.employee_id
-            WHERE c.status IN ('AUTO_APPROVED', 'MANAGER_APPROVED')
+            WHERE c.status IN ('AUTO_APPROVED', 'MANAGER_APPROVED', 'FINANCE_APPROVED')
               AND (CAST(:month AS text) IS NULL OR to_char(c.expense_date, 'YYYY-MM') = CAST(:month AS text))
             GROUP BY 1, 2, 3
             ORDER BY 1, 2, 3
@@ -89,7 +89,7 @@ class ReportRepository:
             for row in rows
         ]
 
-    def turnaround_stats(self) -> tuple[float | None, int, int]:
+    def turnaround_stats(self) -> tuple[float | None, int, int, int]:
         stmt = text(
             """
             WITH flagged AS (
@@ -101,14 +101,23 @@ class ReportRepository:
             decided AS (
                 SELECT claim_id, MIN(timestamp) AS decided_at
                 FROM claim_audit_log
-                WHERE to_status IN ('MANAGER_APPROVED', 'REJECTED')
+                WHERE to_status IN ('MANAGER_APPROVED', 'FINANCE_APPROVED', 'REJECTED')
                 GROUP BY claim_id
             )
             SELECT
                 AVG(
                     EXTRACT(EPOCH FROM (d.decided_at - f.flagged_at)) / 3600.0
                 ) AS average_turnaround_hours,
-                COUNT(*) FILTER (WHERE d.claim_id IS NULL) AS pending_review_count,
+                (
+                    SELECT COUNT(*)
+                    FROM expense_claims
+                    WHERE status IN ('FLAGGED_FOR_AUDIT', 'PENDING_FINANCE')
+                ) AS pending_review_count,
+                (
+                    SELECT COUNT(*)
+                    FROM expense_claims
+                    WHERE status = 'PENDING_FINANCE'
+                ) AS pending_finance_count,
                 COUNT(*) FILTER (WHERE d.claim_id IS NOT NULL) AS decided_review_count
             FROM flagged f
             LEFT JOIN decided d ON d.claim_id = f.claim_id
@@ -120,5 +129,27 @@ class ReportRepository:
         return (
             average_hours,
             int(row["pending_review_count"] or 0),
+            int(row["pending_finance_count"] or 0),
             int(row["decided_review_count"] or 0),
         )
+
+    def claim_register(self) -> list[dict[str, object]]:
+        stmt = text(
+            """
+            SELECT c.id AS claim_id,
+                   c.employee_id,
+                   e.department,
+                   c.expense_date,
+                   c.merchant,
+                   c.category,
+                   c.amount AS claimed_amount,
+                   COALESCE(c.payable_amount, c.amount) AS payable_amount,
+                   COALESCE(c.reimbursement_reason, '') AS reimbursement_reason,
+                   c.risk_score,
+                   c.status
+            FROM expense_claims c
+            JOIN employees e ON e.id = c.employee_id
+            ORDER BY c.id
+            """
+        )
+        return [dict(row) for row in self.session.execute(stmt).mappings().all()]

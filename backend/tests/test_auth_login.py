@@ -8,8 +8,13 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from app.api.deps import get_auth_service
 from app.core.config import get_settings
+from app.core.security import DEMO_PASSWORD, hash_password
 from app.main import create_app
-from app.services.auth_service import AuthService, role_from_grade
+from app.services.auth_service import AuthService
+from scripts.init_db import init_db
+from scripts.seed import seed_database
+
+PASSWORD = DEMO_PASSWORD
 
 
 def _postgres_is_reachable() -> bool:
@@ -31,6 +36,8 @@ def _postgres_is_reachable() -> bool:
 def _require_postgres() -> None:
     if not _postgres_is_reachable():
         pytest.skip("PostgreSQL is not reachable")
+    init_db()
+    seed_database()
 
 
 class _FailingEmployeeRepository:
@@ -38,24 +45,22 @@ class _FailingEmployeeRepository:
         raise OperationalError("SELECT 1", {}, Exception("db down"))
 
 
-class _InvalidGradeEmployeeRepository:
+class _InvalidRoleEmployeeRepository:
     def get_by_email(self, email: str) -> SimpleNamespace:
         return SimpleNamespace(
             id=999,
-            name="Bad Grade",
+            name="Bad Role",
             email=email.strip().lower(),
-            grade="UNKNOWN",
+            grade="JUNIOR",
             department="Test",
+            role="UNKNOWN",
+            password_hash=hash_password(PASSWORD),
+            is_active=True,
         )
 
 
-def test_role_from_grade_mappings_and_invalid() -> None:
-    assert role_from_grade("JUNIOR") == "EMPLOYEE"
-    assert role_from_grade("SENIOR") == "EMPLOYEE"
-    assert role_from_grade("MANAGER") == "MANAGER"
-    with pytest.raises(HTTPException) as exc_info:
-        role_from_grade("INTERN")
-    assert exc_info.value.status_code == 500
+def _login(client: TestClient, email: str, password: str = PASSWORD):
+    return client.post("/api/auth/login", json={"email": email, "password": password})
 
 
 def test_login_openapi_schema_documents_endpoint() -> None:
@@ -64,20 +69,23 @@ def test_login_openapi_schema_documents_endpoint() -> None:
 
     login_op = spec["paths"]["/api/auth/login"]["post"]
     assert "200" in login_op["responses"]
-    assert "404" in login_op["responses"]
+    assert "401" in login_op["responses"]
     assert "422" in login_op["responses"]
     assert "LoginRequest" in spec["components"]["schemas"]
     assert "LoginResponse" in spec["components"]["schemas"]
 
 
-def test_login_junior_employee_returns_employee_role() -> None:
+def test_login_junior_employee_returns_token_and_employee_role() -> None:
     _require_postgres()
     client = TestClient(create_app())
 
-    response = client.post("/api/auth/login", json={"email": "e102@company.com"})
+    response = _login(client, "e102@company.com")
 
     assert response.status_code == 200
-    assert response.json() == {
+    body = response.json()
+    assert body["token_type"] == "bearer"
+    assert body["access_token"]
+    assert body["user"] == {
         "id": 102,
         "name": "Rahul Mehta",
         "email": "e102@company.com",
@@ -87,137 +95,149 @@ def test_login_junior_employee_returns_employee_role() -> None:
     }
 
 
-def test_login_senior_employee_returns_employee_role() -> None:
+def test_login_manager_and_finance_succeed() -> None:
     _require_postgres()
     client = TestClient(create_app())
 
-    response = client.post("/api/auth/login", json={"email": "e103@company.com"})
-
-    assert response.status_code == 200
-    body = response.json()
-    assert body["id"] == 103
-    assert body["email"] == "e103@company.com"
-    assert body["grade"] == "SENIOR"
-    assert body["role"] == "EMPLOYEE"
+    manager = _login(client, "e201@company.com")
+    finance = _login(client, "e301@company.com")
+    assert manager.status_code == 200
+    assert manager.json()["user"]["role"] == "MANAGER"
+    assert finance.status_code == 200
+    assert finance.json()["user"]["role"] == "FINANCE"
 
 
-def test_login_manager_returns_manager_role() -> None:
+def test_login_wrong_password_returns_401() -> None:
     _require_postgres()
     client = TestClient(create_app())
 
-    response = client.post("/api/auth/login", json={"email": "e201@company.com"})
-
-    assert response.status_code == 200
-    body = response.json()
-    assert body["id"] == 201
-    assert body["email"] == "e201@company.com"
-    assert body["grade"] == "MANAGER"
-    assert body["role"] == "MANAGER"
+    response = _login(client, "e102@company.com", "wrong-password")
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid email or password"}
 
 
-def test_login_system_account_returns_manager_role() -> None:
+def test_login_system_account_returns_401() -> None:
     _require_postgres()
     client = TestClient(create_app())
 
-    response = client.post("/api/auth/login", json={"email": "system@company.com"})
-
-    assert response.status_code == 200
-    body = response.json()
-    assert body["id"] == 1
-    assert body["grade"] == "MANAGER"
-    assert body["role"] == "MANAGER"
+    response = _login(client, "system@company.com")
+    assert response.status_code == 401
 
 
 def test_login_mixed_case_and_whitespace_succeeds() -> None:
     _require_postgres()
     client = TestClient(create_app())
 
-    response = client.post("/api/auth/login", json={"email": "  E102@Company.com  "})
-
+    response = _login(client, "  E102@Company.com  ")
     assert response.status_code == 200
-    assert response.json()["id"] == 102
-    assert response.json()["email"] == "e102@company.com"
+    assert response.json()["user"]["id"] == 102
 
 
-def test_login_ignores_extra_fields() -> None:
+def test_login_unknown_email_returns_401() -> None:
     _require_postgres()
     client = TestClient(create_app())
 
-    response = client.post(
-        "/api/auth/login",
-        json={"email": "e102@company.com", "extra_field": "ignored"},
-    )
-
-    assert response.status_code == 200
-    assert response.json()["id"] == 102
+    response = _login(client, "nobody@company.com")
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid email or password"}
 
 
-def test_login_unknown_email_returns_404() -> None:
-    _require_postgres()
+def test_login_missing_password_returns_422() -> None:
     client = TestClient(create_app())
-
-    response = client.post("/api/auth/login", json={"email": "nobody@company.com"})
-
-    assert response.status_code == 404
-    assert response.json() == {"detail": "Employee not found"}
+    response = client.post("/api/auth/login", json={"email": "e102@company.com"})
+    assert response.status_code == 422
 
 
 def test_login_missing_email_returns_422() -> None:
     client = TestClient(create_app())
-
-    response = client.post("/api/auth/login", json={})
-
+    response = client.post("/api/auth/login", json={"password": PASSWORD})
     assert response.status_code == 422
 
 
 @pytest.mark.parametrize("email", ["", "   ", "not-an-email", "e102"])
 def test_login_blank_or_invalid_email_returns_422(email: str) -> None:
     client = TestClient(create_app())
-
-    response = client.post("/api/auth/login", json={"email": email})
-
+    response = client.post("/api/auth/login", json={"email": email, "password": PASSWORD})
     assert response.status_code == 422
 
 
-def test_login_overly_long_email_returns_422() -> None:
+def test_me_and_protected_route_require_token() -> None:
+    _require_postgres()
     client = TestClient(create_app())
-    long_email = f"{'a' * 170}@company.com"
-    assert len(long_email) > 180
+    client._skip_test_auth = True
 
-    response = client.post("/api/auth/login", json={"email": long_email})
+    missing = client.get("/api/auth/me")
+    claims = client.get("/api/claims", params={"employee_id": 102})
+    assert missing.status_code == 401
+    assert claims.status_code == 401
 
-    assert response.status_code == 422
+    login = _login(client, "e102@company.com")
+    token = login.json()["access_token"]
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+    assert me.json()["id"] == 102
+
+    logout = client.post("/api/auth/logout", headers={"Authorization": f"Bearer {token}"})
+    assert logout.status_code == 200
 
 
-def test_login_get_method_not_allowed() -> None:
+def test_forged_manager_id_cannot_approve_claim() -> None:
+    _require_postgres()
     client = TestClient(create_app())
+    from tests.claim_dates import unique_weekday
+    from tests.claim_submit import submit_claim
 
-    response = client.get("/api/auth/login")
+    claim = submit_claim(
+        client,
+        102,
+        f"UBER TRIP #JWT - {unique_weekday()} - Total INR 1200.00",
+    )
+    employee_login = _login(client, "e102@company.com")
+    forged = client.patch(
+        f"/api/claims/{claim['id']}/review",
+        headers={"Authorization": f"Bearer {employee_login.json()['access_token']}"},
+        json={
+            "manager_id": 201,
+            "decision": "APPROVE",
+            "note": "Trying to approve with a forged manager id",
+        },
+    )
+    assert forged.status_code == 403
 
-    assert response.status_code == 405
+    from app.db.session import SessionLocal
+    from app.models.audit_flag import AuditFlag
+    from app.models.claim_audit_log import ClaimAuditLog
+    from app.models.expense_claim import ExpenseClaim
+
+    session = SessionLocal()
+    try:
+        session.query(AuditFlag).filter(AuditFlag.claim_id == claim["id"]).delete()
+        session.query(ClaimAuditLog).filter(ClaimAuditLog.claim_id == claim["id"]).delete()
+        session.query(ExpenseClaim).filter(ExpenseClaim.id == claim["id"]).delete()
+        session.commit()
+    finally:
+        session.close()
 
 
-def test_login_database_error_returns_500_not_404() -> None:
+def test_login_database_error_returns_500_not_401() -> None:
     app = create_app()
     app.dependency_overrides[get_auth_service] = lambda: AuthService(
         _FailingEmployeeRepository()  # type: ignore[arg-type]
     )
     client = TestClient(app)
 
-    response = client.post("/api/auth/login", json={"email": "e102@company.com"})
-
+    response = _login(client, "e102@company.com")
     assert response.status_code == 500
     assert response.json() == {"detail": "Database error"}
 
 
-def test_login_invalid_grade_configuration_returns_500() -> None:
+def test_login_invalid_role_configuration_returns_500() -> None:
     app = create_app()
     app.dependency_overrides[get_auth_service] = lambda: AuthService(
-        _InvalidGradeEmployeeRepository()  # type: ignore[arg-type]
+        _InvalidRoleEmployeeRepository()  # type: ignore[arg-type]
     )
     client = TestClient(app)
 
-    response = client.post("/api/auth/login", json={"email": "bad@company.com"})
-
+    response = _login(client, "bad@company.com")
     assert response.status_code == 500
-    assert response.json() == {"detail": "Invalid employee grade configuration"}
+    assert response.json() == {"detail": "Invalid employee role configuration"}

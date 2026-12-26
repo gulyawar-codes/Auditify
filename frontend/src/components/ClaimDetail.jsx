@@ -1,4 +1,5 @@
 import { categoryLabel } from "../categories";
+import { claimStatusLabel } from "../claimStatus";
 
 export default function ClaimDetail({ claim, isLoading, error }) {
   if (isLoading) {
@@ -83,7 +84,7 @@ export default function ClaimDetail({ claim, isLoading, error }) {
           </>
         ) : null}
         <dt>Status</dt>
-        <dd>{claim.status}</dd>
+        <dd>{claimStatusLabel(claim.status)}</dd>
         <dt>Score</dt>
         <dd>{claim.risk_score}</dd>
         <dt>Receipt parse</dt>

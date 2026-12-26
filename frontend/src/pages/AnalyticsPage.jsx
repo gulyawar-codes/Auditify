@@ -3,9 +3,11 @@ import { Link, useNavigate } from "react-router-dom";
 
 import {
   ApiError,
+  downloadClaimRegister,
   downloadReport,
   getMonthlySpend,
   getTopFlags,
+  logout,
 } from "../api/client";
 import { clearSession, loadSession } from "../auth/session";
 
@@ -22,7 +24,7 @@ function errorMessage(err) {
       return "Cannot reach the API";
     }
     if (err.status === 403) {
-      return "Only a manager can view analytics";
+      return "Only a manager or Finance user can view analytics";
     }
     return err.message || "Request failed. Try again.";
   }
@@ -83,7 +85,8 @@ export default function AnalyticsPage() {
     loadReports(appliedMonth);
   }, [user?.id, appliedMonth]);
 
-  function handleLogout() {
+  async function handleLogout() {
+    await logout();
     clearSession();
     navigate("/login", { replace: true });
   }
@@ -112,14 +115,22 @@ export default function AnalyticsPage() {
     setDownloadingKey(key);
     setExportError("");
     try {
-      const month = reportName === "monthly-spend" ? appliedMonth : undefined;
-      await downloadReport(reportName, format, user.id, month || undefined);
+      if (reportName === "claims") {
+        await downloadClaimRegister(format, user.id);
+      } else {
+        const month = reportName === "monthly-spend" ? appliedMonth : undefined;
+        await downloadReport(reportName, format, user.id, month || undefined);
+      }
     } catch (err) {
       setExportError(errorMessage(err));
     } finally {
       setDownloadingKey("");
     }
   }
+
+  const isFinance = user?.role === "FINANCE";
+  const homePath = isFinance ? "/finance" : "/manager";
+  const homeLabel = isFinance ? "Back to Finance home" : "Back to manager home";
 
   const employees = topFlags?.top_flagged_employees || [];
   const rules = topFlags?.most_triggered_rules || [];
@@ -131,15 +142,17 @@ export default function AnalyticsPage() {
       <section className="card card-wide">
         <div className="page-header">
           <div>
-            <span className="badge badge-manager">MANAGER</span>
+            <span className={isFinance ? "badge badge-finance" : "badge badge-manager"}>
+              {isFinance ? "FINANCE" : "MANAGER"}
+            </span>
             <h1>Analytics</h1>
             <p className="subtitle">
               Monthly spend, top flags, and report exports for {user?.name}.
             </p>
           </div>
           <div className="header-actions">
-            <Link className="btn btn-secondary btn-inline" to="/manager">
-              Back to manager home
+            <Link className="btn btn-secondary btn-inline" to={homePath}>
+              {homeLabel}
             </Link>
             <button className="btn btn-secondary btn-inline" type="button" onClick={handleLogout}>
               Log out
@@ -299,6 +312,23 @@ export default function AnalyticsPage() {
                 </div>
               )}
 
+              <h3>Claim register</h3>
+              <div className="export-actions">
+                {EXPORT_FORMATS.map((item) => (
+                  <button
+                    key={`claims-${item.format}`}
+                    className="btn btn-secondary btn-inline"
+                    type="button"
+                    disabled={Boolean(downloadingKey)}
+                    onClick={() => handleDownload("claims", item.format)}
+                  >
+                    {downloadingKey === `claims:${item.format}`
+                      ? "Downloading..."
+                      : item.label}
+                  </button>
+                ))}
+              </div>
+
               <h3>Approval turnaround</h3>
               {turnaroundMissing ? (
                 <p className="empty-state">No decided reviews yet</p>
@@ -308,6 +338,8 @@ export default function AnalyticsPage() {
                 <dd>{formatTurnaround(topFlags?.average_turnaround_hours)}</dd>
                 <dt>Pending review count</dt>
                 <dd>{topFlags?.pending_review_count ?? 0}</dd>
+                <dt>Pending Finance count</dt>
+                <dd>{topFlags?.pending_finance_count ?? 0}</dd>
                 <dt>Decided review count</dt>
                 <dd>{topFlags?.decided_review_count ?? 0}</dd>
               </dl>

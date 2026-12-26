@@ -1,5 +1,6 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
+from html import escape
 from io import BytesIO, StringIO
 
 import pandas as pd
@@ -30,8 +31,29 @@ RULE_COLUMNS = ["rule_code", "trigger_count"]
 TURNAROUND_COLUMNS = [
     "average_turnaround_hours",
     "pending_review_count",
+    "pending_finance_count",
     "decided_review_count",
 ]
+CLAIM_REGISTER_COLUMNS = [
+    "claim_id",
+    "employee_id",
+    "department",
+    "expense_date",
+    "merchant",
+    "category",
+    "claimed_amount",
+    "payable_amount",
+    "reimbursement_reason",
+    "risk_score",
+    "status",
+]
+CLAIM_REGISTER_TEXT_COLUMNS = {
+    "department",
+    "merchant",
+    "category",
+    "reimbursement_reason",
+    "status",
+}
 MEDIA_TYPES = {
     "csv": "text/csv",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -94,6 +116,24 @@ class ReportExportService:
             filename,
         )
 
+    def export_claim_register(
+        self,
+        rows: list[dict[str, object]],
+        export_format: str,
+    ) -> tuple[bytes, str, str]:
+        self._require_format(export_format)
+        filename = f"claim-register.{export_format}"
+        frame = self._claim_register_frame(rows)
+        if export_format == "csv":
+            return self._csv_bytes(frame), MEDIA_TYPES["csv"], filename
+        if export_format == "xlsx":
+            return self._excel_bytes({"claims": frame}), MEDIA_TYPES["xlsx"], filename
+        return (
+            self._claim_register_pdf(frame),
+            MEDIA_TYPES["pdf"],
+            filename,
+        )
+
     def _require_format(self, export_format: str) -> None:
         if export_format not in ALLOWED_FORMATS:
             raise HTTPException(
@@ -143,10 +183,42 @@ class ReportExportService:
             {
                 "average_turnaround_hours": "" if average is None else f"{average:.2f}",
                 "pending_review_count": payload.pending_review_count,
+                "pending_finance_count": payload.pending_finance_count,
                 "decided_review_count": payload.decided_review_count,
             }
         ]
         return pd.DataFrame(records, columns=TURNAROUND_COLUMNS)
+
+    def _claim_register_frame(self, rows: list[dict[str, object]]) -> pd.DataFrame:
+        records = []
+        for row in rows:
+            expense_date = row["expense_date"]
+            records.append(
+                {
+                    "claim_id": row["claim_id"],
+                    "employee_id": row["employee_id"],
+                    "department": self._spreadsheet_text(row["department"]),
+                    "expense_date": (
+                        expense_date.isoformat()
+                        if isinstance(expense_date, date)
+                        else str(expense_date)
+                    ),
+                    "merchant": self._spreadsheet_text(row["merchant"]),
+                    "category": self._spreadsheet_text(row["category"]),
+                    "claimed_amount": f"{Decimal(str(row['claimed_amount'])):.2f}",
+                    "payable_amount": f"{Decimal(str(row['payable_amount'])):.2f}",
+                    "reimbursement_reason": self._spreadsheet_text(row["reimbursement_reason"]),
+                    "risk_score": row["risk_score"],
+                    "status": self._spreadsheet_text(row["status"]),
+                }
+            )
+        return pd.DataFrame(records, columns=CLAIM_REGISTER_COLUMNS)
+
+    def _spreadsheet_text(self, value: object) -> str:
+        text = "" if value is None else str(value)
+        if text[:1] in {"=", "+", "-", "@"}:
+            return f"'{text}"
+        return text
 
     def _csv_bytes(self, frame: pd.DataFrame) -> bytes:
         buffer = StringIO()
@@ -220,6 +292,7 @@ class ReportExportService:
                 (
                     f"Average turnaround hours: {average}<br/>"
                     f"Pending review count: {payload.pending_review_count}<br/>"
+                    f"Pending Finance count: {payload.pending_finance_count}<br/>"
                     f"Decided review count: {payload.decided_review_count}"
                 ),
                 styles["Normal"],
@@ -238,8 +311,20 @@ class ReportExportService:
             Spacer(1, 12),
         ]
 
-    def _pdf_table(self, frame: pd.DataFrame) -> Table:
-        data = [list(frame.columns)] + frame.astype(str).values.tolist()
+    def _claim_register_pdf(self, frame: pd.DataFrame) -> bytes:
+        story = self._pdf_header("Claim register")
+        if frame.empty:
+            styles = getSampleStyleSheet()
+            story.append(Paragraph("No claims", styles["Normal"]))
+        else:
+            story.append(self._pdf_table(frame, escape_text=True))
+        return self._build_pdf(story)
+
+    def _pdf_table(self, frame: pd.DataFrame, escape_text: bool = False) -> Table:
+        rows = frame.astype(str).values.tolist()
+        if escape_text:
+            rows = [[escape(cell) for cell in row] for row in rows]
+        data = [list(frame.columns)] + rows
         table = Table(data, hAlign="LEFT")
         table.setStyle(
             TableStyle(

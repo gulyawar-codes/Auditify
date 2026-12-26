@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 export default function ReviewForm({
   claim,
   managerId,
+  expectedStatus = "FLAGGED_FOR_AUDIT",
+  blockedReviewerId = null,
   isSubmitting,
   error,
   onReview,
@@ -10,8 +12,10 @@ export default function ReviewForm({
   const [note, setNote] = useState("");
   const trimmedNote = note.trim();
   const isOwnClaim = Boolean(claim) && claim.employee_id === managerId;
-  const isDecided = Boolean(claim) && claim.status !== "FLAGGED_FOR_AUDIT";
-  const formLocked = isOwnClaim || isDecided;
+  const isApprovingManager =
+    Boolean(claim) && blockedReviewerId != null && blockedReviewerId === managerId;
+  const isDecided = Boolean(claim) && claim.status !== expectedStatus;
+  const formLocked = isOwnClaim || isApprovingManager || isDecided;
   const buttonsDisabled = !trimmedNote || isSubmitting || formLocked || !claim;
 
   useEffect(() => {
@@ -45,7 +49,12 @@ export default function ReviewForm({
           You cannot review your own claim
         </div>
       )}
-      {isDecided && !isOwnClaim && (
+      {isApprovingManager && !isOwnClaim && (
+        <div className="error-banner" role="alert">
+          You cannot review a claim you already approved as manager
+        </div>
+      )}
+      {isDecided && !isOwnClaim && !isApprovingManager && (
         <p className="empty-state">This claim was already decided.</p>
       )}
       {error && (

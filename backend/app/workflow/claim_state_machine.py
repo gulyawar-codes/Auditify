@@ -5,7 +5,10 @@ ALLOWED_TRANSITIONS: frozenset[tuple[str, str]] = frozenset(
         (ClaimStatus.SUBMITTED, ClaimStatus.AUTO_APPROVED),
         (ClaimStatus.SUBMITTED, ClaimStatus.FLAGGED_FOR_AUDIT),
         (ClaimStatus.FLAGGED_FOR_AUDIT, ClaimStatus.MANAGER_APPROVED),
+        (ClaimStatus.FLAGGED_FOR_AUDIT, ClaimStatus.PENDING_FINANCE),
         (ClaimStatus.FLAGGED_FOR_AUDIT, ClaimStatus.REJECTED),
+        (ClaimStatus.PENDING_FINANCE, ClaimStatus.FINANCE_APPROVED),
+        (ClaimStatus.PENDING_FINANCE, ClaimStatus.REJECTED),
     }
 )
 

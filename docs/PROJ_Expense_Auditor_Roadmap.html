@@ -455,7 +455,7 @@ pre.branch-map {
       <span class="section-title">System context</span>
     </div>
     <p class="prose">
-      A web app that checks employee expense claims quickly and fairly. Users sign in with email and password. Employees upload a photo/PDF receipt. The backend extracts and parses the file, pre-fills the claim form, then scores the claimed values and cross-checks them against the stored receipt. A clean, parsed claim up to ₹1,000 auto-approves and notifies the reporting manager. Every other claim goes to that reporting manager. A clean claim up to ₹25,000 can finish there. Larger or risky claims go to Finance. Every status change is written to an insert-only audit log. Finance can view spend trends and export evidence. HR manages employees. Department, grade, role, and reporting manager stay separate.
+      A web app that checks employee expense claims quickly and fairly. Users sign in with email and password. Employees upload a photo/PDF receipt. The backend extracts and parses the file, pre-fills the claim form, then scores the claimed values and cross-checks them against the stored receipt. A clean, parsed claim up to ₹1,000 auto-approves and notifies the reporting manager. Every other claim goes to that reporting manager. A clean claim up to ₹5,000 can finish there. Larger or risky claims go to Finance. Every status change is written to an insert-only audit log. Finance can view spend trends and export evidence. HR manages employees. Department, grade, role, and reporting manager stay separate.
     </p>
     <div class="context-grid">
       <div class="ctx-card c1">
@@ -474,7 +474,7 @@ pre.branch-map {
         <div class="ctx-label">LAYER 03 · DOMAIN + AI</div>
         <div class="ctx-title">Policy, Workflow, Adapters</div>
         <div class="ctx-tech">Rule pipeline · state machine · OCR · LLM fallback</div>
-        <div class="ctx-desc">Claimed-value rules, late-submission rule, and five receipt cross-check rules, 0–100 risk score, ₹1,000 auto-approval, ₹25,000 clean manager approval, Finance review, Tesseract OCR, Gemini parsers and summarizers with offline fallbacks.</div>
+        <div class="ctx-desc">Claimed-value rules, late-submission rule, and five receipt cross-check rules, 0–100 risk score, ₹1,000 auto-approval, ₹5,000 clean manager approval, Finance review, Tesseract OCR, Gemini parsers and summarizers with offline fallbacks.</div>
       </div>
       <div class="ctx-card c4">
         <div class="ctx-label">LAYER 04 · DATA</div>
@@ -620,7 +620,7 @@ pre.branch-map {
     <div class="adl-row">
       <div class="adl-id">ADL-14</div>
       <div class="adl-body">
-        <div class="adl-decision">A reporting manager can finish a clean claim up to ₹25,000</div>
+        <div class="adl-decision">A reporting manager can finish a clean claim up to ₹5,000</div>
         <div class="adl-rationale">A larger claim, or any claim with risk above 0, goes to PENDING_FINANCE. Finance cannot decide its own claim or a claim it already approved as manager.</div>
       </div>
     </div>
@@ -748,7 +748,7 @@ pre.branch-map {
       <div class="day-card">
         <div class="day-label">E05 · DAY 2</div>
         <div class="day-title">Policy settings and Finance review</div>
-        <div class="day-desc">PROJ-504 and PROJ-505. Clean manager approval is up to ₹25,000. Auto-approved claims notify the manager.</div>
+        <div class="day-desc">PROJ-504 and PROJ-505. Clean manager approval is up to ₹5,000. Auto-approved claims notify the manager.</div>
       </div>
       <div class="day-card">
         <div class="day-label">E05 · DAY 3</div>
@@ -1086,7 +1086,7 @@ pre.branch-map {
         <div class="epic-body" id="eb-E05">
           <div class="dep-row">depends on: <span>E04 and its remaining changes committed and merged to develop</span></div>
           <div style="padding:0.75rem 1.1rem;">
-            <p class="prose">E05 builds on the existing receipt upload, extracted and claimed values, mismatch checks, six reimbursement categories, per-person caps, and Gemini with offline fallback. Required tickets are PROJ-501 to PROJ-505, PROJ-511, PROJ-512, PROJ-513, and PROJ-509. Auto-approved claims notify the reporting manager. A manager can approve a clean claim up to ₹25,000. PROJ-506 to PROJ-508 are optional. PROJ-510 closes the demo after the required tickets and runs again if optional tasks are added.</p>
+            <p class="prose">E05 builds on the existing receipt upload, extracted and claimed values, mismatch checks, six reimbursement categories, per-person caps, and Gemini with offline fallback. Required tickets are PROJ-501 to PROJ-505, PROJ-511, PROJ-512, PROJ-513, and PROJ-509. Auto-approved claims notify the reporting manager. A manager can approve a clean claim up to ₹5,000. PROJ-506 to PROJ-508 are optional. PROJ-510 closes the demo after the required tickets and runs again if optional tasks are added.</p>
             <p class="prose"><a href="PROJ-500_E05_Reimbursement_Finance_Review_Implementation_Plan.md">Open the E05 implementation plan</a></p>
           </div>
           <div class="table-scroll"><table class="stories-table">
@@ -1125,7 +1125,7 @@ pre.branch-map {
               <tr>
                 <td class="story-id">PROJ-505</td>
                 <td class="story-title">Finance review<span class="story-branch">task/PROJ-505-finance-review · depends on PROJ-504</span><span class="story-branch">Medium, 6–8h</span></td>
-                <td class="story-done">A manager can approve a clean claim up to ₹25,000, manager-approved claims above ₹25,000 or with risk above 0 go to Finance, a separate Finance user decides them, and reports, exports, and migrations support the new statuses.</td>
+                <td class="story-done">A manager can approve a clean claim up to ₹5,000, manager-approved claims above ₹5,000 or with risk above 0 go to Finance, a separate Finance user decides them, and reports, exports, and migrations support the new statuses.</td>
                 <td class="story-owner">You + AI</td>
                 <td><span class="tag tag-todo">todo</span></td>
               </tr>

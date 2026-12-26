@@ -323,7 +323,7 @@ flowchart TD
         <li><strong>Access.</strong> AuthService checks email and password and issues the JWT. EmployeeService lets HR manage employees. PolicyService lets a reporting manager edit existing limits and records each change.</li>
         <li><strong>Intake.</strong> The UI uploads a photo or PDF. The server saves the file, extracts text with <code>IOcrReader</code> or a PDF reader, then runs <code>IReceiptParser</code>. Gemini is the default parser; regex takes over if AI is offline or returns invalid JSON. Parse pre-fills the form. The employee submits claimed fields. The server uses the stored parse result, never browser-sent parsed values. Tests may still parse JSON <code>raw_text</code>.</li>
         <li><strong>Decision.</strong> The server blocks a future date and a date older than 60 days. PolicyEngine runs claimed-value rules, <code>LATE_SUBMISSION</code>, and receipt cross-check rules. RiskScorer turns triggered rules into a 0–100 score. A clean, parsed claim up to ₹1,000 becomes AUTO_APPROVED and notifies the reporting manager. Every other claim becomes FLAGGED_FOR_AUDIT. AI never chooses the status.</li>
-        <li><strong>Review.</strong> The claimant's reporting manager decides first. A clean claim up to ₹25,000 becomes MANAGER_APPROVED. A larger or risky claim becomes PENDING_FINANCE. FinanceService records FINANCE_APPROVED or REJECTED.</li>
+        <li><strong>Review.</strong> The claimant's reporting manager decides first. A clean claim up to ₹5,000 becomes MANAGER_APPROVED. A larger or risky claim becomes PENDING_FINANCE. FinanceService records FINANCE_APPROVED or REJECTED.</li>
         <li><strong>Explanation.</strong> IAuditSummarizer runs only when the score is above 0. The summary restates facts the rules already proved.</li>
         <li><strong>Persistence.</strong> Repositories are the only code that talks to PostgreSQL. Claim, flags, status, payable snapshot, and audit log commit in one transaction.</li>
         <li><strong>Reports and notifications.</strong> ReportService reads aggregates for spend, flags, and turnaround. Approved spend uses payable amounts and includes AUTO_APPROVED, MANAGER_APPROVED, and FINANCE_APPROVED. NotificationService reads recent claim events from the audit log.</li>
@@ -372,8 +372,8 @@ flowchart TD
   MgrHome --> Queue[Review reports claims]
   Queue --> Review[Approve or reject with note]
   Review -->|reject| Rejected[REJECTED]
-  Review -->|clean and up to 25000| MgrOk[MANAGER_APPROVED]
-  Review -->|risky or above 25000| Pending[PENDING_FINANCE]
+  Review -->|clean and up to 5000| MgrOk[MANAGER_APPROVED]
+  Review -->|risky or above 5000| Pending[PENDING_FINANCE]
   Home -->|FINANCE| FinHome[Finance home]
   FinHome --> FinQueue[Finance queue]
   FinQueue --> FinDecide[Approve or reject with note]
@@ -394,7 +394,7 @@ flowchart TD
       <ul>
         <li><strong>Employee.</strong> Uploads a receipt file, reviews pre-filled claimed fields, sets No. of people, submits, then views only their own claims, payable amount, flags, score, and summary. Employees cannot approve claims.</li>
         <li><strong>Submit path.</strong> A future date or a date older than 60 days is blocked. A date 31–60 days old is saved with `LATE_SUBMISSION`. A clean, parsed claim up to ₹1,000 is auto-approved and the reporting manager is notified. Every other claim goes to the reporting manager. A clean claim above ₹1,000 can have score 0 and no summary. Parse failure keeps the file and returns a warning, not 422.</li>
-        <li><strong>Reporting manager.</strong> Sees only claims from people who report to them. Approves or rejects with a note. A clean claim up to ₹25,000 becomes MANAGER_APPROVED. A larger or risky claim goes to Finance.</li>
+        <li><strong>Reporting manager.</strong> Sees only claims from people who report to them. Approves or rejects with a note. A clean claim up to ₹5,000 becomes MANAGER_APPROVED. A larger or risky claim goes to Finance.</li>
         <li><strong>Finance.</strong> A user with the FINANCE role reviews PENDING_FINANCE claims. Finance cannot decide their own claim or a claim they already approved as the reporting manager.</li>
         <li><strong>HR and MD.</strong> HR adds, edits, and deactivates employees. Assigning FINANCE waits for MD approval.</li>
         <li><strong>Guards.</strong> Only the claimant's reporting manager can review first. Self-approval and illegal status jumps are blocked. REJECTED is final.</li>
@@ -406,7 +406,7 @@ flowchart TD
       <ul>
         <li>Password and JWT login. Roles are EMPLOYEE, FINANCE, HR_ADMIN, and MD. A person is a reporting manager because others report to them.</li>
         <li>Only a clean, parsed claim up to ₹1,000 auto-approves. Every other claim goes to the reporting manager.</li>
-        <li>A clean manager approval up to ₹25,000 can finish the claim. Larger or risky claims need Finance.</li>
+        <li>A clean manager approval up to ₹5,000 can finish the claim. Larger or risky claims need Finance.</li>
         <li>Review requires a note and writes an audit row in the same transaction.</li>
         <li>Self-approval, another team's claims, and illegal status jumps are blocked.</li>
       </ul>

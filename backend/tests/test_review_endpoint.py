@@ -125,7 +125,8 @@ def test_approve_with_note_updates_status_and_writes_audit_row(client: TestClien
         )
         assert response.status_code == 200
         body = response.json()
-        assert body["status"] == "MANAGER_APPROVED"
+        assert body["status"] == "PENDING_FINANCE"
+        assert body["manager_approved_by"] == 201
         assert body["flags"]
         assert body["ai_summary"]
 
@@ -133,7 +134,7 @@ def test_approve_with_note_updates_status_and_writes_audit_row(client: TestClien
         assert len(logs) == 3
         review_row = logs[-1]
         assert review_row.from_status == "FLAGGED_FOR_AUDIT"
-        assert review_row.to_status == "MANAGER_APPROVED"
+        assert review_row.to_status == "PENDING_FINANCE"
         assert review_row.actor_id == 201
         assert review_row.note == "Within policy after review"
         assert review_row.timestamp is not None
@@ -235,7 +236,7 @@ def test_system_actor_review_returns_403(client: TestClient) -> None:
                 "note": "System actor cannot review",
             },
         )
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert _claim_status(claim["id"]) == "FLAGGED_FOR_AUDIT"
         assert len(_audit_rows(claim["id"])) == 2
     finally:
@@ -324,7 +325,7 @@ def test_unknown_manager_returns_404(client: TestClient) -> None:
                 "note": "Split bill to dodge cap",
             },
         )
-        assert response.status_code == 404
+        assert response.status_code == 401
         assert _claim_status(claim["id"]) == "FLAGGED_FOR_AUDIT"
     finally:
         _delete_claims(created_ids)

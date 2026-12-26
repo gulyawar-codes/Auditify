@@ -7,6 +7,7 @@ import { getHomePathForRole, loadSession, saveSession } from "../auth/session";
 export default function LoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -26,27 +27,32 @@ export default function LoginPage() {
       setError("Enter a valid email");
       return;
     }
+    if (!password) {
+      setError("Enter your password");
+      return;
+    }
 
     setError("");
     setIsSubmitting(true);
 
     try {
-      const user = await login(trimmed);
+      const result = await login(trimmed, password);
+      const user = result?.user;
       const targetPath = getHomePathForRole(user?.role);
 
-      if (!targetPath) {
+      if (!targetPath || !result?.access_token) {
         setError("Login failed. Try again.");
         return;
       }
 
-      saveSession(user);
+      saveSession({ ...user, token: result.access_token });
       navigate(targetPath, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 404) {
-          setError("No employee found for that email");
+        if (err.status === 401) {
+          setError("Invalid email or password");
         } else if (err.status === 422) {
-          setError("Enter a valid email");
+          setError("Enter a valid email and password");
         } else if (err.status === 0) {
           setError(err.message || "Cannot reach the API");
         } else {
@@ -64,7 +70,7 @@ export default function LoginPage() {
     <main className="page-shell">
       <section className="card">
         <h1>Smart Expense Auditor</h1>
-        <p className="subtitle">Sign in with your company email to continue.</p>
+        <p className="subtitle">Sign in with your company email and password.</p>
 
         {error && (
           <div className="error-banner" role="alert">
@@ -86,6 +92,18 @@ export default function LoginPage() {
               disabled={isSubmitting}
             />
           </div>
+          <div className="field">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              disabled={isSubmitting}
+            />
+          </div>
 
           <button className="btn" type="submit" disabled={isSubmitting}>
             {isSubmitting ? "Signing in..." : "Sign in"}
@@ -94,7 +112,9 @@ export default function LoginPage() {
 
         <div className="hint">
           Demo accounts: Employee <code>e102@company.com</code> &middot; Manager{" "}
-          <code>e201@company.com</code>
+          <code>e201@company.com</code> &middot; Finance <code>e301@company.com</code>
+          <br />
+          Password for every demo account: <code>DemoPass123!</code>
         </div>
       </section>
     </main>

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app import models as _models  # noqa: F401
 from app.db.session import SessionLocal
+from app.core.security import DEMO_PASSWORD, hash_password
 from app.models.employee import Employee
 from app.models.policy_limit import PolicyLimit
 
@@ -15,6 +16,7 @@ SEED_EMPLOYEES: list[dict[str, object]] = [
         "email": "system@company.com",
         "grade": "MANAGER",
         "department": "SYSTEM",
+        "role": "MANAGER",
     },
     {
         "id": 101,
@@ -22,6 +24,7 @@ SEED_EMPLOYEES: list[dict[str, object]] = [
         "email": "e101@company.com",
         "grade": "JUNIOR",
         "department": "Engineering",
+        "role": "EMPLOYEE",
     },
     {
         "id": 102,
@@ -29,6 +32,7 @@ SEED_EMPLOYEES: list[dict[str, object]] = [
         "email": "e102@company.com",
         "grade": "JUNIOR",
         "department": "Sales",
+        "role": "EMPLOYEE",
     },
     {
         "id": 103,
@@ -36,6 +40,7 @@ SEED_EMPLOYEES: list[dict[str, object]] = [
         "email": "e103@company.com",
         "grade": "SENIOR",
         "department": "Engineering",
+        "role": "EMPLOYEE",
     },
     {
         "id": 104,
@@ -43,6 +48,7 @@ SEED_EMPLOYEES: list[dict[str, object]] = [
         "email": "e104@company.com",
         "grade": "SENIOR",
         "department": "Finance",
+        "role": "EMPLOYEE",
     },
     {
         "id": 201,
@@ -50,6 +56,7 @@ SEED_EMPLOYEES: list[dict[str, object]] = [
         "email": "e201@company.com",
         "grade": "MANAGER",
         "department": "Finance",
+        "role": "MANAGER",
     },
     {
         "id": 202,
@@ -57,6 +64,15 @@ SEED_EMPLOYEES: list[dict[str, object]] = [
         "email": "e202@company.com",
         "grade": "MANAGER",
         "department": "Engineering",
+        "role": "MANAGER",
+    },
+    {
+        "id": 301,
+        "name": "Kavya Menon",
+        "email": "e301@company.com",
+        "grade": "SENIOR",
+        "department": "Finance",
+        "role": "FINANCE",
     },
 ]
 
@@ -86,12 +102,14 @@ RETIRED_CATEGORIES = ("MEAL", "TRAVEL", "LODGING", "SOFTWARE", "OTHER")
 
 
 def _upsert_employees(session: Session) -> None:
+    password_hash = hash_password(DEMO_PASSWORD)
     for row in SEED_EMPLOYEES:
         locked_id = int(row["id"])
         email = str(row["email"]).strip().lower()
         name = str(row["name"])
         grade = str(row["grade"])
         department = str(row["department"])
+        role = str(row["role"])
 
         existing = session.scalars(
             select(Employee).where(func.lower(Employee.email) == email)
@@ -102,6 +120,9 @@ def _upsert_employees(session: Session) -> None:
             existing.name = name
             existing.grade = grade
             existing.department = department
+            existing.role = role
+            existing.is_active = True
+            existing.password_hash = password_hash
             continue
 
         existing_by_id = session.get(Employee, locked_id)
@@ -118,6 +139,9 @@ def _upsert_employees(session: Session) -> None:
                 email=email,
                 grade=grade,
                 department=department,
+                role=role,
+                password_hash=password_hash,
+                is_active=True,
             )
         )
 

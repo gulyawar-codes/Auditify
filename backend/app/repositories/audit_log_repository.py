@@ -22,3 +22,15 @@ class AuditLogRepository:
             .order_by(ClaimAuditLog.timestamp.asc(), ClaimAuditLog.id.asc())
         )
         return list(self.session.scalars(stmt).all())
+
+    def has_transition(self, claim_id: int, from_status: str, to_status: str) -> bool:
+        stmt = (
+            select(ClaimAuditLog.id)
+            .where(
+                ClaimAuditLog.claim_id == claim_id,
+                ClaimAuditLog.from_status == from_status,
+                ClaimAuditLog.to_status == to_status,
+            )
+            .limit(1)
+        )
+        return self.session.scalars(stmt).first() is not None

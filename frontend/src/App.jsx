@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { getHomePathForRole, loadSession } from "./auth/session";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import EmployeeHome from "./pages/EmployeeHome";
+import FinanceHome from "./pages/FinanceHome";
 import LoginPage from "./pages/LoginPage";
 import ManagerHome from "./pages/ManagerHome";
 import PolicySettingsPage from "./pages/PolicySettingsPage";
@@ -49,6 +50,22 @@ export default function App() {
           element={
             <ProtectedRoute allowedRole="MANAGER">
               <PolicySettingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/finance"
+          element={
+            <ProtectedRoute allowedRole="FINANCE">
+              <FinanceHome />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/finance/analytics"
+          element={
+            <ProtectedRoute allowedRole="FINANCE">
+              <AnalyticsPage />
             </ProtectedRoute>
           }
         />

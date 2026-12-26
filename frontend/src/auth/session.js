@@ -3,6 +3,7 @@ export const SESSION_STORAGE_KEY = "expenseAuditor.session";
 export const ROLE_HOME_PATHS = {
   EMPLOYEE: "/employee",
   MANAGER: "/manager",
+  FINANCE: "/finance",
 };
 
 export function getHomePathForRole(role) {
@@ -19,6 +20,8 @@ function isValidSession(value) {
     !Array.isArray(value) &&
     typeof value.id === "number" &&
     typeof value.email === "string" &&
+    typeof value.token === "string" &&
+    value.token.trim() !== "" &&
     getHomePathForRole(value.role) !== null
   );
 }
@@ -28,6 +31,10 @@ export function saveSession(user) {
     throw new Error("Cannot save invalid session payload.");
   }
   localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
+}
+
+export function getAccessToken() {
+  return loadSession()?.token || null;
 }
 
 export function loadSession() {

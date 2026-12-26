@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import not_found_exception
-from app.domain.enums import ClaimStatus, Grade
+from app.domain.enums import ClaimStatus, Role
 from app.domain.reimbursement_policy import (
     AUTO_APPROVAL_LIMIT,
+    FINANCE_REVIEW_THRESHOLD,
     today_ist,
     validate_submission_date,
 )
+from app.domain.roles import role_of
 from app.models.audit_flag import AuditFlag
 from app.models.claim_audit_log import ClaimAuditLog
 from app.models.employee import Employee
@@ -209,6 +211,11 @@ class ExpenseAuditService:
         return self._to_parse_response(receipt)
 
     def submit_hybrid(self, payload: ClaimCreateHybrid) -> ClaimResponse:
+        if payload.employee_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or missing token",
+            )
         employee = self._require_employee(payload.employee_id)
         receipt = self._require_receipt(payload.receipt_id, payload.employee_id)
         submission_date = today_ist()
@@ -293,14 +300,14 @@ class ExpenseAuditService:
         viewer = self._require_viewer(viewer_id)
 
         if employee_id is None:
-            if viewer.grade != Grade.MANAGER:
+            if role_of(viewer) != Role.MANAGER:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Only a manager can list claims by status",
                 )
         else:
             self._require_employee(employee_id)
-            if viewer.grade != Grade.MANAGER and viewer.id != employee_id:
+            if role_of(viewer) != Role.MANAGER and viewer.id != employee_id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Employees can list only their own claims",
@@ -353,17 +360,28 @@ class ExpenseAuditService:
             )
         return entries
 
-    def review_claim(self, claim_id: int, payload: ReviewRequest) -> ClaimResponse:
+    def review_claim(
+        self,
+        claim_id: int,
+        payload: ReviewRequest,
+        manager_id: int | None = None,
+    ) -> ClaimResponse:
         try:
-            claim = self.expense_repo.get_by_id(claim_id)
+            claim = self.expense_repo.get_by_id_for_update(claim_id)
             if claim is None:
                 raise not_found_exception("Claim not found")
 
-            manager = self.employee_repo.get_by_id(payload.manager_id)
+            actor_id = manager_id if manager_id is not None else payload.manager_id
+            if actor_id is None:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid or missing token",
+                )
+            manager = self.employee_repo.get_by_id(actor_id)
             if manager is None:
                 raise not_found_exception("Manager not found")
 
-            if manager.id == SYSTEM_ACTOR_ID or manager.grade != Grade.MANAGER:
+            if manager.id == SYSTEM_ACTOR_ID or role_of(manager) != Role.MANAGER:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Only a manager can review a claim",
@@ -388,20 +406,21 @@ class ExpenseAuditService:
                     detail="decision must be APPROVE or REJECT",
                 )
 
-            # Review has no row lock. Two managers deciding the same claim
-            # at the same moment can race; the second commit may overwrite
-            # or fail depending on transaction timing.
             if claim.status != ClaimStatus.FLAGGED_FOR_AUDIT:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail="Claim is not awaiting review",
                 )
 
-            target_status = (
-                ClaimStatus.MANAGER_APPROVED
-                if payload.decision == "APPROVE"
-                else ClaimStatus.REJECTED
-            )
+            if payload.decision == "REJECT":
+                target_status = ClaimStatus.REJECTED
+            elif (
+                claim.amount > FINANCE_REVIEW_THRESHOLD
+                or claim.risk_score > 0
+            ):
+                target_status = ClaimStatus.PENDING_FINANCE
+            else:
+                target_status = ClaimStatus.MANAGER_APPROVED
             try:
                 self.state_machine.transition(claim, target_status)
             except IllegalTransitionError as exc:
@@ -410,12 +429,15 @@ class ExpenseAuditService:
                     detail="Claim is not awaiting review",
                 ) from exc
 
+            if payload.decision == "APPROVE":
+                claim.manager_approved_by = actor_id
+
             self.audit_log_repo.add(
                 ClaimAuditLog(
                     claim_id=claim.id,
                     from_status=ClaimStatus.FLAGGED_FOR_AUDIT,
                     to_status=target_status,
-                    actor_id=payload.manager_id,
+                    actor_id=actor_id,
                     note=note,
                 )
             )
@@ -463,12 +485,32 @@ class ExpenseAuditService:
         return claim
 
     def _authorize_claim_view(self, viewer: Employee, claim: ExpenseClaim) -> None:
-        if viewer.grade == Grade.MANAGER or viewer.id == claim.employee_id:
+        viewer_role = role_of(viewer)
+        if viewer_role == Role.MANAGER or viewer.id == claim.employee_id:
+            return
+        if viewer_role == Role.FINANCE and self._finance_can_view(claim):
             return
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You cannot view this claim",
         )
+
+    def _finance_can_view(self, claim: ExpenseClaim) -> bool:
+        if claim.status in {ClaimStatus.PENDING_FINANCE, ClaimStatus.FINANCE_APPROVED}:
+            return True
+        if claim.status != ClaimStatus.REJECTED:
+            return False
+        try:
+            return self.audit_log_repo.has_transition(
+                claim.id,
+                ClaimStatus.PENDING_FINANCE,
+                ClaimStatus.REJECTED,
+            )
+        except SQLAlchemyError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Database error",
+            ) from exc
 
     def _require_employee(self, employee_id: int) -> Employee:
         try:
@@ -746,6 +788,7 @@ class ExpenseAuditService:
                 if claim.reimbursement_reason is not None
                 else LEGACY_PRESERVATION_REASON
             ),
+            manager_approved_by=claim.manager_approved_by,
             currency=claim.currency,
             category=claim.category,
             no_of_people=claim.no_of_people,

@@ -61,6 +61,7 @@ def _snapshot_claim_data() -> dict[str, list[dict]]:
                 "risk_score": row.risk_score,
                 "ai_summary": row.ai_summary,
                 "created_at": row.created_at,
+                "manager_approved_by": row.manager_approved_by,
             }
             for row in session.query(ExpenseClaim).order_by(ExpenseClaim.id).all()
         ]
@@ -457,6 +458,7 @@ def test_turnaround_is_number_and_pending_count_is_correct(
     assert isinstance(payload["average_turnaround_hours"], (int, float))
     assert payload["average_turnaround_hours"] > 0
     assert payload["pending_review_count"] == 2
+    assert payload["pending_finance_count"] == 0
     assert payload["decided_review_count"] == 3
 
 
@@ -468,15 +470,16 @@ def test_employee_viewer_is_forbidden(client: TestClient, isolated_claim_tables)
 
 
 def test_missing_viewer_id_returns_422(client: TestClient, isolated_claim_tables) -> None:
+    client._skip_test_auth = True
     spend = client.get("/api/reports/monthly-spend")
     flags = client.get("/api/reports/top-flags")
-    assert spend.status_code == 422
-    assert flags.status_code == 422
+    assert spend.status_code == 401
+    assert flags.status_code == 401
 
 
 def test_unknown_viewer_returns_404(client: TestClient, isolated_claim_tables) -> None:
     response = client.get("/api/reports/monthly-spend", params={"viewer_id": 9999})
-    assert response.status_code == 404
+    assert response.status_code == 401
 
 
 def test_empty_database_returns_empty_reports(
@@ -493,4 +496,5 @@ def test_empty_database_returns_empty_reports(
     assert payload["most_triggered_rules"] == []
     assert payload["average_turnaround_hours"] is None
     assert payload["pending_review_count"] == 0
+    assert payload["pending_finance_count"] == 0
     assert payload["decided_review_count"] == 0

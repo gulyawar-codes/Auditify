@@ -27,7 +27,41 @@ async function parseJsonSafely(response) {
   }
 }
 
-export async function login(email) {
+function clearStoredSession() {
+  try {
+    localStorage.removeItem("expenseAuditor.session");
+  } catch {
+    // Ignore storage failures during logout.
+  }
+}
+
+function redirectToLoginIfUnauthorized(status) {
+  if (status !== 401) {
+    return;
+  }
+  clearStoredSession();
+  if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+    window.location.assign("/login");
+  }
+}
+
+function authHeaders(extra = {}) {
+  const token = (() => {
+    try {
+      const raw = localStorage.getItem("expenseAuditor.session");
+      if (!raw) {
+        return null;
+      }
+      const parsed = JSON.parse(raw);
+      return typeof parsed?.token === "string" ? parsed.token : null;
+    } catch {
+      return null;
+    }
+  })();
+  return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
+}
+
+export async function login(email, password) {
   const baseUrl = getApiBaseUrl();
 
   let response;
@@ -37,7 +71,7 @@ export async function login(email) {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, password }),
     });
   } catch {
     throw new ApiError(0, "Cannot reach the API");
@@ -56,6 +90,18 @@ export async function login(email) {
   return data;
 }
 
+export async function logout() {
+  const baseUrl = getApiBaseUrl();
+  try {
+    await fetch(`${baseUrl}/api/auth/logout`, {
+      method: "POST",
+      headers: authHeaders(),
+    });
+  } catch {
+    // The client still discards the token if the API is unreachable.
+  }
+}
+
 function readErrorMessage(data, fallback) {
   if (typeof data?.detail === "string" && data.detail.trim()) {
     return data.detail;
@@ -68,13 +114,17 @@ async function requestJson(path, options = {}) {
 
   let response;
   try {
-    response = await fetch(`${baseUrl}${path}`, options);
+    response = await fetch(`${baseUrl}${path}`, {
+      ...options,
+      headers: authHeaders(options.headers || {}),
+    });
   } catch {
     throw new ApiError(0, "Cannot reach the API");
   }
 
   const data = await parseJsonSafely(response);
   if (!response.ok) {
+    redirectToLoginIfUnauthorized(response.status);
     throw new ApiError(
       response.status,
       readErrorMessage(data, "Request failed. Try again."),
@@ -128,6 +178,27 @@ export async function listFlaggedClaims(viewerId) {
     viewer_id: String(viewerId),
   });
   return requestJson(`/api/claims?${params.toString()}`);
+}
+
+export async function listFinanceQueue(viewerId) {
+  const params = new URLSearchParams({
+    viewer_id: String(viewerId),
+  });
+  return requestJson(`/api/finance/queue?${params.toString()}`);
+}
+
+export async function financeReviewClaim(claimId, financeId, decision, note) {
+  return requestJson(`/api/claims/${claimId}/finance-review`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      finance_id: financeId,
+      decision,
+      note,
+    }),
+  });
 }
 
 export async function listAutoApprovedClaims(viewerId) {
@@ -198,6 +269,7 @@ export async function downloadReport(reportName, format, viewerId, month) {
   try {
     response = await fetch(
       `${baseUrl}/api/reports/${reportName}/export?${params.toString()}`,
+      { headers: authHeaders() },
     );
   } catch {
     throw new ApiError(0, "Cannot reach the API");
@@ -205,6 +277,7 @@ export async function downloadReport(reportName, format, viewerId, month) {
 
   if (!response.ok) {
     const data = await parseJsonSafely(response);
+    redirectToLoginIfUnauthorized(response.status);
     throw new ApiError(
       response.status,
       readErrorMessage(data, "Export failed. Try again."),
@@ -225,6 +298,10 @@ export async function downloadReport(reportName, format, viewerId, month) {
   link.click();
   link.remove();
   URL.revokeObjectURL(objectUrl);
+}
+
+export async function downloadClaimRegister(format, viewerId) {
+  return downloadReport("claims", format, viewerId);
 }
 
 export async function listPolicyLimits(viewerId) {

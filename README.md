@@ -76,7 +76,7 @@ Receipt rules, only when a receipt is attached:
 | `CATEGORY_MISMATCH` | claimed category ≠ parsed category | LOW | 10 |
 | `RECEIPT_UNVERIFIED` | receipt saved, parse failed | MEDIUM | 25 |
 
-If parse failed, mismatch rules are skipped and `RECEIPT_UNVERIFIED` fires. Score stays `min(100, sum of weights)`. A clean, successfully parsed claim up to ₹1,000 becomes `AUTO_APPROVED` and notifies the reporting manager. Every other claim becomes `FLAGGED_FOR_AUDIT`. A clean claim above ₹1,000 can have score 0. The reporting manager can approve a clean claim up to ₹25,000. A larger or risky claim goes to Finance. Claim detail shows claimed values beside receipt values.
+If parse failed, mismatch rules are skipped and `RECEIPT_UNVERIFIED` fires. Score stays `min(100, sum of weights)`. A clean, successfully parsed claim up to ₹1,000 becomes `AUTO_APPROVED` and notifies the reporting manager. Every other claim becomes `FLAGGED_FOR_AUDIT`. A clean claim above ₹1,000 can have score 0. The reporting manager can approve a clean claim up to ₹5,000. A larger or risky claim goes to Finance. Claim detail shows claimed values beside receipt values.
 
 Hybrid intake: [PROJ-407 in the E04 plan](docs/PROJ-400_E04_Analytics_Hardening_Demo_Implementation_Plan.md). Date rules, reimbursement limits, and Finance review: [E05 plan](docs/PROJ-500_E05_Reimbursement_Finance_Review_Implementation_Plan.md).
 

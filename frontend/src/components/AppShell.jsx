@@ -121,8 +121,10 @@ export default function AppShell({
   const roleLabel = getDisplayRole(user);
   const homePath = getHomePathForSession(user) || "/";
 
-  const showSubmit = isEmployee && !isHr && !isMd;
-  const showNotifications = !isHr && !isMd;
+  const showSubmit = isEmployee;
+  const showNotifications = true;
+  const showMyClaims = (isHr || isMd) && isEmployee;
+  const showReviewQueue = (isMd || isHr) && isManager;
   const showAnalytics = isManager || isFinance;
   const showPolicy = isManager;
 
@@ -152,6 +154,14 @@ export default function AppShell({
   }, [notificationCount, notificationRefreshKey, showNotifications, user?.id]);
 
   const badgeNotifCount = notificationCount !== null ? notificationCount : fetchedNotifCount;
+  const isOnManagerQueue = location.pathname === "/manager";
+  const isOnEmployeeClaims = location.pathname === "/employee";
+  const primaryQueueCount =
+    (showReviewQueue && isOnManagerQueue) || (showMyClaims && isOnEmployeeClaims)
+      ? null
+      : queueCount;
+  const myClaimsCount = showMyClaims && isOnEmployeeClaims ? queueCount : null;
+  const reviewQueueCount = showReviewQueue && isOnManagerQueue ? queueCount : null;
 
   let primaryLabel = "My Claims";
   let primaryIcon = "queue";
@@ -240,12 +250,48 @@ export default function AppShell({
               <NavIcon name={primaryIcon} />
               <span>{primaryLabel}</span>
             </span>
-            {queueCount !== null && queueCount !== undefined ? (
-              <span className={`app-sb-badge ${queueCount > 0 ? "amber" : ""}`}>
-                {queueCount}
+            {primaryQueueCount !== null && primaryQueueCount !== undefined ? (
+              <span className={`app-sb-badge ${primaryQueueCount > 0 ? "amber" : ""}`}>
+                {primaryQueueCount}
               </span>
             ) : null}
           </NavLink>
+
+          {showMyClaims ? (
+            <NavLink
+              to="/employee"
+              end
+              className={({ isActive }) => `app-sb-link ${isActive ? "active" : ""}`}
+            >
+              <span className="app-sb-link-left">
+                <NavIcon name="queue" />
+                <span>My Claims</span>
+              </span>
+              {myClaimsCount !== null && myClaimsCount !== undefined ? (
+                <span className={`app-sb-badge ${myClaimsCount > 0 ? "amber" : ""}`}>
+                  {myClaimsCount}
+                </span>
+              ) : null}
+            </NavLink>
+          ) : null}
+
+          {showReviewQueue ? (
+            <NavLink
+              to="/manager"
+              end
+              className={({ isActive }) => `app-sb-link ${isActive ? "active" : ""}`}
+            >
+              <span className="app-sb-link-left">
+                <NavIcon name="queue" />
+                <span>Review Queue</span>
+              </span>
+              {reviewQueueCount !== null && reviewQueueCount !== undefined ? (
+                <span className={`app-sb-badge ${reviewQueueCount > 0 ? "amber" : ""}`}>
+                  {reviewQueueCount}
+                </span>
+              ) : null}
+            </NavLink>
+          ) : null}
 
           {showNotifications ? (
             <NavLink
@@ -296,7 +342,11 @@ export default function AppShell({
         ) : null}
 
         <div className="app-sb-footer">
-          <div className="app-sb-profile">
+          <NavLink
+            to="/profile"
+            className={({ isActive }) => `app-sb-profile ${isActive ? "active" : ""}`}
+            aria-label="Open My Profile"
+          >
             <span className="app-sb-avatar">{getInitials(user?.name)}</span>
             <div className="app-sb-profile-text">
               <div className="app-sb-profile-name">{user?.name || "User"}</div>
@@ -305,7 +355,7 @@ export default function AppShell({
                 {user?.department ? ` · ${user.department}` : ""}
               </div>
             </div>
-          </div>
+          </NavLink>
           <button className="app-sb-logout" type="button" onClick={handleLogout}>
             <NavIcon name="logout" />
             <span>Log out</span>

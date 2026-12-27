@@ -1,6 +1,8 @@
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 
+from app.domain.reimbursement_policy import is_uncapped_grade
+
 AMOUNT_QUANTUM = Decimal("0.01")
 
 
@@ -14,6 +16,12 @@ def calculate_reimbursement(
 ) -> tuple[Decimal, str]:
     claimed = Decimal(str(amount)).quantize(AMOUNT_QUANTUM, rounding=ROUND_HALF_UP)
     people = no_of_people if no_of_people and no_of_people > 0 else 1
+
+    if is_uncapped_grade(grade):
+        return (
+            claimed,
+            f"No expenditure cap for {grade}.",
+        )
 
     if policy_limit is None:
         return (

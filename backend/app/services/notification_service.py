@@ -56,6 +56,7 @@ class NotificationService:
             "claim_id": claim_id,
             "merchant": str(row["merchant"]),
             "status": claim_status,
+            "current_status": str(row.get("current_status") or claim_status),
             "message": message,
             "actor_name": str(row["actor_name"]),
             "timestamp": row["timestamp"],

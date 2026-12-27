@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import not_found_exception
 from app.domain.enums import ClaimStatus, Role
+from app.domain.reimbursement_policy import is_manager_approval_exempt
 from app.domain.roles import has_role
 from app.models.claim_audit_log import ClaimAuditLog
 from app.models.employee import Employee
@@ -50,7 +51,13 @@ class FinanceService:
                 detail="Database error",
             ) from exc
         visible = [claim for claim in claims if claim.employee_id != viewer_id]
-        return [self.claim_serializer._to_response(claim) for claim in visible]
+        employee_map = self.employee_repo.get_by_ids(
+            [claim.employee_id for claim in visible]
+        )
+        return [
+            self.claim_serializer._to_response(claim, employee_map=employee_map)
+            for claim in visible
+        ]
 
     def review_claim(self, claim_id: int, payload: FinanceReviewRequest) -> ClaimResponse:
         try:
@@ -70,10 +77,12 @@ class FinanceService:
                     detail="Finance cannot review its own claim",
                 )
             if claim.manager_approved_by is None:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Manager approval record is missing",
-                )
+                claimant = self.employee_repo.get_by_id(claim.employee_id)
+                if claimant is None or not is_manager_approval_exempt(claimant):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Manager approval record is missing",
+                    )
             if finance_user.id == claim.manager_approved_by:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,

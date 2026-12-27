@@ -326,7 +326,7 @@ flowchart TD
         <li><strong>Review.</strong> The claimant's reporting manager decides first. A clean claim up to ₹5,000 becomes MANAGER_APPROVED. A larger or risky claim becomes PENDING_FINANCE. FinanceService records FINANCE_APPROVED or REJECTED.</li>
         <li><strong>Explanation.</strong> IAuditSummarizer runs only when the score is above 0. The summary restates facts the rules already proved.</li>
         <li><strong>Persistence.</strong> Repositories are the only code that talks to PostgreSQL. Claim, flags, status, payable snapshot, and audit log commit in one transaction.</li>
-        <li><strong>Reports and notifications.</strong> ReportService reads aggregates for spend, flags, and turnaround. Approved spend uses payable amounts and includes AUTO_APPROVED, MANAGER_APPROVED, and FINANCE_APPROVED. NotificationService reads recent claim events from the audit log.</li>
+        <li><strong>Reports and notifications.</strong> ReportService reads aggregates for spend, flags, and turnaround. Approved spend uses payable amounts and includes AUTO_APPROVED, MANAGER_APPROVED, and FINANCE_APPROVED. NotificationService returns a deduplicated per-claim inbox (latest non-<code>SUBMITTED</code> event via <code>DISTINCT ON (claim.id)</code> plus live <code>current_status</code>) from the audit log.</li>
       </ul>
     </div>
     <div class="summary-title">SUMMARY</div>
@@ -743,7 +743,7 @@ erDiagram
         <li><strong>receipt_uploads</strong> stores the file, hash, OCR text, parse status, and parser output. One employee can upload many receipts. A receipt is consumed by at most one claim.</li>
         <li><strong>expense_claims</strong> is the centre of the model. One employee submits many claims. Claimed merchant, date, amount, category, and No. of people are the official values. Payable amount and reimbursement reason are stored at submit. Parsed receipt fields sit beside them for review. Status includes PENDING_FINANCE and FINANCE_APPROVED.</li>
         <li><strong>audit_flags</strong> records each rule that fired. One claim can have many flags. Flags explain the score; they are not the approval history.</li>
-        <li><strong>claim_audit_log</strong> records every status change. One claim has many log rows. Each row points at the actor employee, including the system actor used for auto-approve or auto-flag. Notifications read recent rows from this log.</li>
+        <li><strong>claim_audit_log</strong> records every status change. One claim has many log rows. Each row points at the actor employee, including the system actor used for auto-approve or auto-flag. Notifications read the latest event per claim (<code>DISTINCT ON (claim.id)</code>) alongside the claim's live <code>current_status</code>.</li>
         <li><strong>receipt_hash</strong> exists so the same image uploaded twice can be treated as a duplicate even when OCR text is not identical.</li>
       </ul>
     </div>
@@ -1001,7 +1001,7 @@ flowchart LR
         <li>The composite index on employee, merchant, and date supports DuplicateClaimRule and SplitTransactionRule. The hash index supports duplicate-image detection. The status index supports the manager and Finance queues. The audit-log timestamp index supports notifications.</li>
         <li>policy_limits is drawn with a dashed lookup because it is joined in queries, not stored as a claim foreign key. New claims store payable_amount from that lookup.</li>
         <li>Immutability of claim_audit_log and policy_limit_changes is an application rule on top of PostgreSQL: those repositories never expose update or delete.</li>
-        <li>schema_migrations records one-time E05 data changes so a repeated migration does not overwrite edited policy rows.</li>
+        <li>schema_migrations records one-time E05 data changes applied by <code>python -m scripts.init_db</code> so a repeated migration does not overwrite edited policy rows. Alembic (<code>backend/alembic/</code>) is configured against <code>Base.metadata</code> and <code>DATABASE_URL</code> for future SQLAlchemy schema revisions (avoid modifying the same table DDL in both tools once revisions are generated).</li>
       </ul>
     </div>
     <div class="summary-title">SUMMARY</div>

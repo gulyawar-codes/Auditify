@@ -204,6 +204,9 @@ class ClaimResponse(BaseModel):
 
     id: int
     employee_id: int
+    employee_name: str | None = None
+    employee_code: str | None = None
+    department: str | None = None
     merchant: str
     expense_date: date
     amount: Decimal

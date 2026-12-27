@@ -724,13 +724,18 @@ a {
 }
 
 .notification-message {
+  display: block;
   font-weight: 600;
   color: var(--text-main);
+  line-height: 1.35;
 }
 
 .notification-meta {
+  display: block;
+  margin-top: 3px;
   color: var(--text-muted);
   font-size: 0.83rem;
+  line-height: 1.35;
 }
 
 /* ==========================================================================
@@ -1966,6 +1971,63 @@ a {
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--brand-border-subtle);
+  text-decoration: none;
+  color: inherit;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.app-sb-profile:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.app-sb-profile.active {
+  background: var(--brand-surface-2);
+  border-color: var(--brand-amber);
+  box-shadow: 0 0 0 1px var(--brand-amber);
+}
+
+.profile-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.profile-hero-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--brand-amber-soft);
+  color: var(--brand-amber-ink);
+  font-size: 1.05rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.profile-hero-name {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.profile-hero-sub {
+  margin: 2px 0 8px;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.profile-role-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .app-sb-avatar {
@@ -2448,4 +2510,185 @@ a {
   .ws-card {
     padding: 15px 14px;
   }
+}
+
+/* ==========================================================================
+   HR Employee Directory — Filters & Slide-over Drawer
+   ========================================================================== */
+
+.hr-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.hr-search-input {
+  width: 260px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-input);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+.hr-search-input:focus {
+  outline: none;
+  border-color: var(--brand-amber-dark);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+}
+
+.hr-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+.hr-filter-row .notif-chips {
+  margin-bottom: 0;
+}
+
+.hr-actions-cell {
+  white-space: nowrap;
+}
+
+.hr-actions-cell .btn + .btn {
+  margin-left: 6px;
+}
+
+.hr-manager-warn {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-fg);
+  font-size: 0.72rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.hr-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(12, 15, 22, 0.45);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hr-drawer {
+  width: min(460px, 100vw);
+  height: 100vh;
+  background: var(--bg-card);
+  border-left: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+}
+
+.hr-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.hr-drawer-header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.hr-drawer-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.hr-drawer-close {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.hr-drawer-close:hover {
+  background: var(--border-subtle);
+}
+
+.hr-drawer-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.hr-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px;
+}
+
+.hr-drawer-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-page);
+}
+
+.hr-role-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.hr-role-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-input);
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--text-main);
+  cursor: pointer;
+  background: var(--bg-card);
+}
+
+.hr-role-option input {
+  width: auto;
+  margin: 0;
+}
+
+.hr-role-option.disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  background: var(--bg-subtle);
+}
+
+.hr-field-hint {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }

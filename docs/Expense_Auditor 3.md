@@ -60,7 +60,7 @@ Department, grade, role, and reporting manager stay separate.
 
 - **Department** is where the person works.
 - **Grade** decides spending limits: `JUNIOR`, `SENIOR`, `MANAGER`, `DIRECTOR`.
-- **Role** decides what the person can do. One person can hold several roles: `EMPLOYEE`, `FINANCE`, `HR_ADMIN`, `MD`. `MANAGER` is not an assigned role.
+- **Role** decides what the person can do. One person can hold several roles: `EMPLOYEE`, `FINANCE`, `HR_ADMIN`, `MD`, `SYS_ADMIN` (`SYS_ADMIN` is used for `System Actor`, `id = 1`). `MANAGER` is not an assigned role.
 - **Reporting manager** is `manager_id`. That person approves the claim first.
 
 ## 1. Employee
@@ -91,6 +91,8 @@ View the audit log of those claims
 Cannot approve own claims
 
 Is notified when a report's claim is auto-approved
+
+View reports and exports
 ## 3. Finance
 A user with the `FINANCE` role. Working in the Finance department does not grant this role.
 
@@ -100,7 +102,7 @@ Review claims in `PENDING_FINANCE`
 
 Approve or reject with a mandatory note
 
-Cannot decide their own claim or a claim they already approved as the reporting manager
+Cannot decide their own claim (and own claims are filtered out of the Finance queue) or a claim they already approved as the reporting manager
 
 View reports and exports
 ## 4. HR
@@ -112,7 +114,7 @@ Add, edit, and deactivate employees
 
 Cannot change their own grade or roles
 
-Cannot delete an employee
+Cannot delete an employee, and cannot deactivate themselves or `System Actor` (`id = 1`)
 
 A Finance-role assignment waits for MD approval
 ## 5. MD
@@ -121,6 +123,10 @@ A user with the `MD` role.
 **Permissions**
 
 Approve or reject a pending Finance-role request
+
+When the MD also holds `EMPLOYEE` and/or has direct reports (`has_reports == true`), they also get Employee actions (`Submit Claim`, `My Claims`) and Reporting-manager actions (`Review Queue`, `Analytics`, `Policy Settings`, `Notifications`).
+
+An `MD` with no reporting manager (`manager_id` is `NULL`) bypasses manager approval: clean, receipt-verified claims become `AUTO_APPROVED` at any amount; non-clean or unverified claims go directly to `PENDING_FINANCE`.
 
 # APPLICATION MODULES
 
@@ -135,9 +141,9 @@ Approve or reject a pending Finance-role request
 | Approval Workflow | Auto-approval, reporting-manager review, and Finance review |
 | AI Audit Summary | Write a short explanation for flagged claims |
 | Audit Log | Record every status change, who did it, and why |
-| Policy Configuration | Store spending limits in the database and let a manager edit them |
+| Policy Configuration | Store spending limits in the database and let a reporting manager (`has_reports == true`) edit them |
 | Reports | Show spend, flags, and history, and export CSV, Excel, and PDF |
-| Notifications | Show recent claim events, including auto-approval, to the reporting manager |
+| Notifications | Show the latest claim event per claim (`DISTINCT ON (claim.id)`), including `current_status` and auto-approval alerts for the reporting manager |
 # APPLICATION FLOW
 ## Application Start Flow
 User opens the web app
@@ -186,6 +192,8 @@ Risk score is calculated
 
 A clean, successfully parsed claim up to ₹1,000 moves to `AUTO_APPROVED`. The reporting manager is notified.
 
+For an `MD` with no reporting manager (`manager_id` is `NULL`), a clean, receipt-verified claim becomes `AUTO_APPROVED` at any amount; any other claim skips manager review and moves directly to `PENDING_FINANCE`.
+
 Every other claim moves to `FLAGGED_FOR_AUDIT` for the reporting manager. A clean claim above ₹1,000 can have risk score 0.
 
 For flagged claims with a score above 0, AI writes a 2-sentence summary
@@ -226,7 +234,7 @@ Limits depend on employee grade and expense category
 
 Stored in the database, not hardcoded
 
-A manager can edit an existing limit. Each edit is recorded. Reseeding keeps edited limits.
+A reporting manager (`has_reports == true`) can edit an existing limit. Each edit is recorded. Reseeding keeps edited limits.
 
 FOOD starts at ₹250 per person for every grade. Weekend spending is allowed for `CAB_FUEL` and `FOOD`.
 
@@ -254,7 +262,7 @@ Each rule adds points
 
 Total score is capped at 100
 
-A clean, parsed claim up to ₹1,000 is auto-approved. Any other claim goes to the reporting manager.
+A clean, parsed claim up to ₹1,000 is auto-approved (or any amount for an `MD` with `manager_id` = `NULL`). Non-clean or unverified exempt MD claims go directly to `PENDING_FINANCE`; every other claim goes to the reporting manager.
 ## 5. Guarded Approval Workflow
 Fixed status flow, no illegal jumps
 
@@ -366,7 +374,7 @@ REJECTED
 
 **API**
 
-`POST /api/receipts/parse` multipart `receipt_file` (tests may send JSON `raw_text`) then `POST /api/claims` `{ "receipt_id": 41, "merchant": "Uber", "expense_date": "2026-12-05", "amount": "850.00", "category": "CAB_FUEL", "no_of_people": 1, "description": "Client visit cab" }`
+`POST /api/receipts/parse` multipart `receipt_file` (also accepts `raw_text` as JSON or multipart form field, but rejects sending both `raw_text` and `receipt_file`) then `POST /api/claims` `{ "receipt_id": 41, "merchant": "Uber", "expense_date": "2026-12-05", "amount": "850.00", "category": "CAB_FUEL", "no_of_people": 1, "description": "Client visit cab" }`
 
 The employee id comes from the JWT.
 
@@ -392,7 +400,7 @@ Store the file path and a SHA-256 hash for duplicate-image detection
 
 **Expected Design**
 
-`IOcrReader` `  ├── TesseractOcrReader   (offline) ` `  └── GeminiVisionOcrReader (optional) `  `Flow: file -> IOcrReader -> raw text -> IReceiptParser -> rest of the pipeline`
+`IOcrReader` `  ├── TesseractOcrReader   (offline, implemented) ` `  └── GeminiVisionOcrReader (optional, not yet implemented) `  `Flow: file -> IOcrReader -> raw text -> IReceiptParser -> rest of the pipeline`
 
 **Example**
 
@@ -434,9 +442,9 @@ Mandatory note on each human decision
 
 **Allowed Transitions**
 
-`SUBMITTED -> AUTO_APPROVED` `SUBMITTED -> FLAGGED_FOR_AUDIT` `FLAGGED_FOR_AUDIT -> MANAGER_APPROVED` `FLAGGED_FOR_AUDIT -> PENDING_FINANCE` `FLAGGED_FOR_AUDIT -> REJECTED` `PENDING_FINANCE -> FINANCE_APPROVED` `PENDING_FINANCE -> REJECTED`
+`SUBMITTED -> AUTO_APPROVED` `SUBMITTED -> FLAGGED_FOR_AUDIT` `SUBMITTED -> PENDING_FINANCE` (exempt `MD` with `manager_id = NULL` only) `FLAGGED_FOR_AUDIT -> MANAGER_APPROVED` `FLAGGED_FOR_AUDIT -> PENDING_FINANCE` `FLAGGED_FOR_AUDIT -> REJECTED` `PENDING_FINANCE -> FINANCE_APPROVED` `PENDING_FINANCE -> REJECTED`
 
-Auto-approval also requires a successfully parsed receipt whose amount and date match the claim, and a claimed total of ₹1,000 or less.
+Auto-approval also requires a successfully parsed receipt whose amount and date match the claim, and a claimed total of ₹1,000 or less (exempt `MD` claims with `manager_id = NULL` have no ₹1,000 limit). Finance allows `manager_approved_by` to be `NULL` for those exempt `MD` claims.
 
 **API**
 
@@ -470,7 +478,7 @@ Weekend allowed flag per grade and category
 
 Seeded on setup
 
-A manager can edit an existing row. Changes are append-only. Reseeding does not overwrite an edited row.
+A reporting manager (`has_reports == true`) can edit an existing row. Changes are append-only. Reseeding does not overwrite an edited row.
 
 # COMPLEXITY LEVEL 1
 ## Analytics Dashboard & Export Reports
@@ -506,7 +514,7 @@ Export reports to CSV, Excel, and PDF
 
 `reportlab` for PDF
 
-Optional later: a dedicated analytics dashboard page in the React frontend, backed by these report endpoints.
+Implemented: a dedicated analytics dashboard page (`AnalyticsPage.jsx`) in the React frontend, backed by these report endpoints.
 
 # COMPLEXITY LEVEL 2
 ## AI Assistant & Smart Insights
@@ -527,13 +535,15 @@ Only runs when the risk score is above 0.
 ## AI INTEGRATION
 **Supported Providers**
 
-Google Gemini (free tier, default)
+Offline (`AI_MODE=offline`, demo-safe default using regex parser and template summary)
 
-Groq (free tier)
+Google Gemini (`AI_MODE=gemini`, free tier; requires `GEMINI_API_KEY`)
 
-Ollama (local, offline)
+Groq (free tier — planned / not wired yet; deferred to `PROJ-521`)
 
-OpenAI (optional, paid)
+Ollama (local, offline — planned / not wired yet; deferred to `PROJ-521`)
+
+OpenAI (optional, paid — planned / not wired yet; deferred to `PROJ-521`)
 
 **Fallback**
 
@@ -581,7 +591,7 @@ Dependency Injection
 | role_change_requests | Finance-role requests waiting for MD approval |
 | policy_limits | Limits per grade and category |
 | policy_limit_changes | Append-only history of policy edits |
-| schema_migrations | Ledger of one-time E05 data changes |
+| schema_migrations | Ledger of one-time E05 data changes applied by `python -m scripts.init_db` (Alembic is configured for future SQLAlchemy schema revisions) |
 | receipt_uploads | Uploaded receipt, hash, OCR text, parse status, parsed fields |
 | expense_claims | Claimed values, payable amount, receipt link, parsed receipt fields, status, risk score, AI summary |
 | audit_flags | Rules triggered per claim |
@@ -589,7 +599,9 @@ Dependency Injection
 
 # POLICY RULES, LIMITS & RISK SCORING (VERIFIED)
 
-This section is the E05 target. The current code still uses the older caps, email-only login, and five-status workflow until the E05 tickets are implemented. E05 Future items are not part of this target.
+This section reflects the implemented E05 rules and schema (JWT auth, 4-way org model, seven-status workflow, and E05 policy limits). E05 Future items are not part of this scope.
+
+> **Database migrations:** E01–E05 schema and one-time data migrations live in `backend/scripts/init_db.py` (tracked in `schema_migrations`). Alembic (`backend/alembic/`, `backend/alembic.ini`) is configured against `Base.metadata` and `DATABASE_URL` (`backend/.env`) for future SQLAlchemy schema revisions; do not duplicate changes for the same table in both tools once Alembic revisions are added.
 
 ## 1. RuleContext Fields (Headcount & Parsed Receipt Data)
 
@@ -630,7 +642,9 @@ Initial weekend flags:
 | `BUSINESS` | No | Yes | Yes | Yes |
 | `MISC` | No | No | Yes | Yes |
 
-After PROJ-512 a fresh seed has 24 policy rows. Managers can edit these values. Reseeding keeps edited rows.
+After PROJ-512 a fresh seed has 24 policy rows. Reporting managers (`has_reports == true`) can edit these values. Reseeding keeps edited rows.
+
+> **DIRECTOR exemption:** `DIRECTOR` is configured in `UNLIMITED_CAP_GRADES`, so `CATEGORY_CAP` and payable calculation apply **no expenditure cap** for `DIRECTOR` (`payable_amount` equals the claimed amount). Seeded `DIRECTOR` rows remain in `policy_limits`, and `SPLIT_TRANSACTION` currently still reads those rows because it does not check `is_uncapped_grade`.
 
 > **Note:** Retired categories (`MEAL`, `TRAVEL`, `LODGING`, `SOFTWARE`, `OTHER`) are deleted by `seed.py` and replaced by the six categories above. Amounts **equal to** the cap are allowed; only amounts strictly **greater than** the cap trigger a violation.
 
@@ -664,6 +678,7 @@ Registered in `build_default_engine()` (`backend/app/rules/engine.py`).
 
 1. **`CATEGORY_CAP`** (`backend/app/rules/category_cap.py`)
    - **Severity:** `MEDIUM` (`HIGH` if policy row is missing) | **Weight:** `40`
+   - Skips the check entirely when `is_uncapped_grade(grade)` is `True` (currently `DIRECTOR`).
    - Looks up `max_amount` for `(grade, category)` from `policy_limits`.
    - Defaults `no_of_people` to `1` if missing or `<= 0`.
    - Compares the claimed total with `max_amount * no_of_people`. Amounts equal to that total are allowed.
@@ -728,6 +743,7 @@ Source: `backend/app/scoring/risk_scorer.py` & `backend/app/services/expense_aud
 
 - **Total risk score:** Sum of weights of all triggered rules, capped at `100` (`min(100, total)`).
 - **Auto-approval:** claimed total at most ₹1,000, no rule violations, score 0, and a successfully parsed receipt whose amount and date match the claim. The reporting manager is notified.
+- **Exempt MD (`MD` role with `manager_id = NULL`):** clean, receipt-verified claims are `AUTO_APPROVED` at any amount; non-clean or unverified claims go directly to `PENDING_FINANCE` (skipping manager review).
 - **Otherwise:** `FLAGGED_FOR_AUDIT`, even when the score is 0 because the amount is above ₹1,000.
 - **Reporting manager:** a clean claim up to ₹5,000 becomes `MANAGER_APPROVED`. A larger claim, or any claim with risk above 0, becomes `PENDING_FINANCE`.
 - **Finance:** `FINANCE_APPROVED` or `REJECTED`.

@@ -120,7 +120,9 @@ export default function PolicySettingsPage() {
         expected_allow_weekend: Boolean(policy.allow_weekend),
       });
       setSaveSuccess(
-        `Saved ${updated.grade} ${categoryLabel(updated.category)} limit (INR ${updated.max_amount}).`,
+        updated.grade === "DIRECTOR"
+          ? `Saved ${updated.grade} ${categoryLabel(updated.category)} settings (Unlimited cap).`
+          : `Saved ${updated.grade} ${categoryLabel(updated.category)} limit (INR ${updated.max_amount}).`,
       );
       await loadAll();
     } catch (err) {
@@ -193,6 +195,7 @@ export default function PolicySettingsPage() {
                       reason: "",
                     };
                     const rowBusy = savingId === policy.id;
+                    const isUnlimited = policy.grade === "DIRECTOR";
                     return (
                       <tr key={policy.id}>
                         <td>{policy.grade}</td>
@@ -201,12 +204,12 @@ export default function PolicySettingsPage() {
                           <input
                             className="policy-input"
                             aria-label={`${policy.grade} ${policy.category} limit`}
-                            inputMode="decimal"
-                            value={draft.max_amount}
+                            inputMode={isUnlimited ? undefined : "decimal"}
+                            value={isUnlimited ? "Unlimited" : draft.max_amount}
                             onChange={(event) =>
                               updateDraft(policy.id, "max_amount", event.target.value)
                             }
-                            disabled={rowBusy}
+                            disabled={rowBusy || isUnlimited}
                           />
                         </td>
                         <td>
@@ -279,7 +282,9 @@ export default function PolicySettingsPage() {
                       <td>{entry.grade}</td>
                       <td>{categoryLabel(entry.category)}</td>
                       <td>
-                        INR {entry.old_max_amount} → INR {entry.new_max_amount}
+                        {entry.grade === "DIRECTOR"
+                          ? "Unlimited"
+                          : `INR ${entry.old_max_amount} → INR ${entry.new_max_amount}`}
                       </td>
                       <td>
                         {entry.old_allow_weekend ? "Yes" : "No"} →{" "}

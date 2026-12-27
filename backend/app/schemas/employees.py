@@ -127,3 +127,15 @@ class LookupItem(BaseModel):
     id: int
     code: str | None = None
     name: str
+
+
+class TeamMemberRecord(BaseModel):
+    id: int
+    employee_code: str
+    name: str
+    email: EmailStr
+    department: str
+    grade: str
+    designation: str
+    is_active: bool
+    pending_claims_count: int = 0

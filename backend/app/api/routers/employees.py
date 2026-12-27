@@ -9,6 +9,7 @@ from app.schemas.employees import (
     LookupItem,
     RoleChangeDecisionRequest,
     RoleChangeRequestResponse,
+    TeamMemberRecord,
 )
 from app.services.employee_service import EmployeeService
 
@@ -21,6 +22,14 @@ def list_employees(
     service: EmployeeService = Depends(get_employee_service),
 ) -> list[EmployeeRecord]:
     return service.list_employees(current_user)
+
+
+@router.get("/api/employees/me/team", response_model=list[TeamMemberRecord])
+def list_my_team(
+    current_user: Employee = Depends(get_current_user),
+    service: EmployeeService = Depends(get_employee_service),
+) -> list[TeamMemberRecord]:
+    return service.list_my_team(current_user)
 
 
 @router.get("/api/departments", response_model=list[LookupItem])
@@ -74,6 +83,15 @@ def deactivate_employee(
     service: EmployeeService = Depends(get_employee_service),
 ) -> EmployeeRecord:
     return service.deactivate_employee(current_user, employee_id)
+
+
+@router.post("/api/employees/{employee_id}/activate", response_model=EmployeeRecord)
+def activate_employee(
+    employee_id: int,
+    current_user: Employee = Depends(get_current_user),
+    service: EmployeeService = Depends(get_employee_service),
+) -> EmployeeRecord:
+    return service.activate_employee(current_user, employee_id)
 
 
 @router.get("/api/role-change-requests", response_model=list[RoleChangeRequestResponse])

@@ -35,7 +35,11 @@ export default function FlaggedQueue({ claims, selectedId, onSelect }) {
                 onClick={() => onSelect(claim.id)}
               >
                 <td>{claim.id}</td>
-                <td>{claim.employee_id}</td>
+                <td>
+                  {claim.employee_name
+                    ? `${claim.employee_name} (${claim.employee_id})`
+                    : claim.employee_id}
+                </td>
                 <td>{claim.merchant}</td>
                 <td>{formatAmount(claim.amount, claim.currency)}</td>
                 <td>{claim.expense_date}</td>

@@ -22,9 +22,11 @@ from app.schemas.employees import (
     LookupItem,
     RoleChangeDecisionRequest,
     RoleChangeRequestResponse,
+    TeamMemberRecord,
 )
 
 KNOWN_ASSIGNABLE_ROLES = {item.value for item in Role}
+SYSTEM_ACTOR_ID = 1
 
 
 class EmployeeService:
@@ -45,6 +47,39 @@ class EmployeeService:
     def list_employees(self, actor: Employee) -> list[EmployeeRecord]:
         self._require_hr(actor)
         return [self._to_record(employee) for employee in self.employee_repo.list_all()]
+
+    def list_my_team(self, actor: Employee) -> list[TeamMemberRecord]:
+        try:
+            reports = self.employee_repo.list_reports(actor.id)
+            if not reports:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Only a reporting manager can view direct reports",
+                )
+            pending_counts = self.employee_repo.count_pending_claims_by_employee(
+                [employee.id for employee in reports]
+            )
+        except HTTPException:
+            raise
+        except SQLAlchemyError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Database error",
+            ) from exc
+        return [
+            TeamMemberRecord(
+                id=employee.id,
+                employee_code=employee.employee_code,
+                name=employee.name,
+                email=employee.email,
+                department=employee.department,
+                grade=employee.grade,
+                designation=employee.designation,
+                is_active=employee.is_active,
+                pending_claims_count=pending_counts.get(employee.id, 0),
+            )
+            for employee in reports
+        ]
 
     def list_departments(self, actor: Employee) -> list[LookupItem]:
         self._require_hr(actor)
@@ -182,8 +217,40 @@ class EmployeeService:
         employee = self.employee_repo.get_by_id(employee_id)
         if employee is None:
             raise not_found_exception("Employee not found")
+        if actor.id == employee.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="HR cannot deactivate their own account",
+            )
+        if employee.id == SYSTEM_ACTOR_ID:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="System actor cannot be deactivated",
+            )
         try:
             employee.is_active = False
+            self.session.commit()
+        except SQLAlchemyError as exc:
+            self.session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Database error",
+            ) from exc
+        refreshed = self.employee_repo.get_by_id(employee.id)
+        return self._to_record(refreshed or employee)
+
+    def activate_employee(self, actor: Employee, employee_id: int) -> EmployeeRecord:
+        self._require_hr(actor)
+        employee = self.employee_repo.get_by_id(employee_id)
+        if employee is None:
+            raise not_found_exception("Employee not found")
+        if employee.id == SYSTEM_ACTOR_ID:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="System actor cannot be modified",
+            )
+        try:
+            employee.is_active = True
             self.session.commit()
         except SQLAlchemyError as exc:
             self.session.rollback()

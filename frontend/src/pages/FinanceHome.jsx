@@ -190,7 +190,11 @@ export default function FinanceHome() {
                         onClick={() => loadSelectedClaim(claim.id)}
                       >
                         <td>{claim.id}</td>
-                        <td>{claim.employee_id}</td>
+                        <td>
+                          {claim.employee_name
+                            ? `${claim.employee_name} (${claim.employee_id})`
+                            : claim.employee_id}
+                        </td>
                         <td>{claim.merchant}</td>
                         <td>{`${claim.currency || "INR"} ${claim.amount}`}</td>
                         <td>{claim.expense_date}</td>

@@ -13,6 +13,7 @@ from app.domain.enums import ClaimStatus, Role
 from app.domain.reimbursement_policy import (
     AUTO_APPROVAL_LIMIT,
     FINANCE_REVIEW_THRESHOLD,
+    is_manager_approval_exempt,
     today_ist,
     validate_submission_date,
 )
@@ -87,6 +88,7 @@ def auto_decision_status(
     parsed_amount: Decimal | None,
     parsed_expense_date: date | None,
     expense_date: date,
+    manager_exempt: bool = False,
 ) -> str:
     receipt_verified = _is_receipt_verified(
         amount=amount,
@@ -95,6 +97,10 @@ def auto_decision_status(
         parsed_amount=parsed_amount,
         parsed_expense_date=parsed_expense_date,
     )
+    if manager_exempt:
+        if score == 0 and not violations and receipt_verified:
+            return ClaimStatus.AUTO_APPROVED
+        return ClaimStatus.PENDING_FINANCE
     if (
         score == 0
         and not violations
@@ -115,9 +121,8 @@ def _decision_audit_note(
     parsed_amount: Decimal | None,
     parsed_expense_date: date | None,
     expense_date: date,
+    manager_exempt: bool = False,
 ) -> str:
-    if final_status == ClaimStatus.AUTO_APPROVED or violations or score > 0:
-        return "Automatic audit decision"
     receipt_verified = _is_receipt_verified(
         amount=amount,
         expense_date=expense_date,
@@ -125,6 +130,14 @@ def _decision_audit_note(
         parsed_amount=parsed_amount,
         parsed_expense_date=parsed_expense_date,
     )
+    if manager_exempt:
+        if final_status == ClaimStatus.AUTO_APPROVED:
+            return "MD claim auto-approved (exempt from manager approval)"
+        if not receipt_verified and not violations and score == 0:
+            return "Sent directly to Finance: claimant is exempt from manager approval and receipt was not successfully verified"
+        return "Sent directly to Finance: claimant is exempt from manager approval"
+    if final_status == ClaimStatus.AUTO_APPROVED or violations or score > 0:
+        return "Automatic audit decision"
     if not receipt_verified:
         return "Manager approval required: receipt was not successfully verified"
     if amount > AUTO_APPROVAL_LIMIT:
@@ -270,7 +283,7 @@ class ExpenseAuditService:
         )
 
     def list_for_employee(self, employee_id: int) -> list[ClaimResponse]:
-        self._require_employee(employee_id)
+        employee = self._require_employee(employee_id)
         try:
             claims = self.expense_repo.list_by_employee(employee_id)
         except SQLAlchemyError as exc:
@@ -278,7 +291,8 @@ class ExpenseAuditService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Database error",
             ) from exc
-        return [self._to_response(claim) for claim in claims]
+        employee_map = {employee.id: employee}
+        return [self._to_response(claim, employee_map=employee_map) for claim in claims]
 
     def list_claims(
         self,
@@ -326,7 +340,10 @@ class ExpenseAuditService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Database error",
             ) from exc
-        return [self._to_response(claim) for claim in claims]
+        employee_map = self.employee_repo.get_by_ids(
+            [claim.employee_id for claim in claims]
+        )
+        return [self._to_response(claim, employee_map=employee_map) for claim in claims]
 
     def get_claim(self, claim_id: int, viewer_id: int) -> ClaimDetailResponse:
         viewer = self._require_viewer(viewer_id)
@@ -709,6 +726,7 @@ class ExpenseAuditService:
                     )
                 )
 
+            manager_exempt = is_manager_approval_exempt(employee)
             final_status = auto_decision_status(
                 score,
                 amount=saved.amount,
@@ -717,6 +735,7 @@ class ExpenseAuditService:
                 parsed_amount=saved.parsed_amount,
                 parsed_expense_date=saved.parsed_expense_date,
                 expense_date=saved.expense_date,
+                manager_exempt=manager_exempt,
             )
             decision_note = _decision_audit_note(
                 final_status,
@@ -727,6 +746,7 @@ class ExpenseAuditService:
                 parsed_amount=saved.parsed_amount,
                 parsed_expense_date=saved.parsed_expense_date,
                 expense_date=saved.expense_date,
+                manager_exempt=manager_exempt,
             )
             saved.risk_score = score
             self.state_machine.transition(saved, final_status)
@@ -779,13 +799,22 @@ class ExpenseAuditService:
         self,
         claim: ExpenseClaim,
         flags: list[AuditFlag] | None = None,
+        employee_map: dict[int, Employee] | None = None,
     ) -> ClaimResponse:
         stored_flags = flags
         if stored_flags is None:
             stored_flags = self.audit_flag_repo.list_by_claim(claim.id)
+        claimant = (
+            employee_map.get(claim.employee_id)
+            if employee_map is not None
+            else self.employee_repo.get_by_id(claim.employee_id)
+        )
         return ClaimResponse(
             id=claim.id,
             employee_id=claim.employee_id,
+            employee_name=claimant.name if claimant is not None else None,
+            employee_code=claimant.employee_code if claimant is not None else None,
+            department=claimant.department if claimant is not None else None,
             merchant=claim.merchant,
             expense_date=claim.expense_date,
             amount=claim.amount,

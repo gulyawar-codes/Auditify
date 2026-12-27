@@ -109,7 +109,7 @@ function readErrorMessage(data, fallback) {
   return fallback;
 }
 
-async function requestJson(path, options = {}) {
+async function requestJsonWithStatus(path, options = {}) {
   const baseUrl = getApiBaseUrl();
 
   let response;
@@ -131,6 +131,11 @@ async function requestJson(path, options = {}) {
       data,
     );
   }
+  return { data, status: response.status };
+}
+
+async function requestJson(path, options = {}) {
+  const { data } = await requestJsonWithStatus(path, options);
   return data;
 }
 
@@ -332,6 +337,14 @@ export async function listEmployees() {
   return requestJson("/api/employees");
 }
 
+export async function listMyTeam() {
+  return requestJson("/api/employees/me/team");
+}
+
+export async function getCurrentUser() {
+  return requestJson("/api/auth/me");
+}
+
 export async function listDepartments() {
   return requestJson("/api/departments");
 }
@@ -341,7 +354,7 @@ export async function listGrades() {
 }
 
 export async function createEmployee(payload) {
-  return requestJson("/api/employees", {
+  return requestJsonWithStatus("/api/employees", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -351,7 +364,7 @@ export async function createEmployee(payload) {
 }
 
 export async function updateEmployee(employeeId, payload) {
-  return requestJson(`/api/employees/${employeeId}`, {
+  return requestJsonWithStatus(`/api/employees/${employeeId}`, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
@@ -362,6 +375,12 @@ export async function updateEmployee(employeeId, payload) {
 
 export async function deactivateEmployee(employeeId) {
   return requestJson(`/api/employees/${employeeId}/deactivate`, {
+    method: "POST",
+  });
+}
+
+export async function activateEmployee(employeeId) {
+  return requestJson(`/api/employees/${employeeId}/activate`, {
     method: "POST",
   });
 }

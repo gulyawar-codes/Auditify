@@ -10,6 +10,7 @@ import ManagerHome from "./pages/ManagerHome";
 import MdHome from "./pages/MdHome";
 import NotificationsPage from "./pages/NotificationsPage";
 import PolicySettingsPage from "./pages/PolicySettingsPage";
+import ProfilePage from "./pages/ProfilePage";
 import SubmitClaimPage from "./pages/SubmitClaimPage";
 import ProtectedRoute from "./routes/ProtectedRoute";
 
@@ -42,6 +43,18 @@ export default function App() {
               <EmployeeHome />
             </ProtectedRoute>
           }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute allowedRole="AUTHENTICATED">
+              <ProfilePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/team"
+          element={<Navigate to="/profile?tab=team" replace />}
         />
         <Route
           path="/manager"

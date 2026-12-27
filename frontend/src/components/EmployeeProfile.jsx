@@ -8,6 +8,16 @@ function formatRoles(employee) {
   return "—";
 }
 
+function formatManager(employee) {
+  if (!employee?.manager_id && !employee?.manager_name) {
+    return "";
+  }
+  if (employee.manager_name && employee.manager_id) {
+    return `${employee.manager_name} (#${employee.manager_id})`;
+  }
+  return employee.manager_name || `#${employee.manager_id}`;
+}
+
 function getInitials(name) {
   if (!name || typeof name !== "string") {
     return "U";
@@ -24,6 +34,8 @@ export default function EmployeeProfile({ employee, compact = false }) {
     return null;
   }
 
+  const managerText = formatManager(employee);
+
   if (compact) {
     return (
       <div className="identity-strip" aria-label="Claim profile">
@@ -34,6 +46,7 @@ export default function EmployeeProfile({ employee, compact = false }) {
             #{employee.id}
             {employee.email ? ` · ${employee.email}` : ""}
             {employee.department ? ` · ${employee.department}` : ""}
+            {managerText ? ` · Reports to: ${managerText}` : ""}
           </span>
         </div>
         <span className="badge" style={{ marginBottom: 0 }}>
@@ -59,6 +72,8 @@ export default function EmployeeProfile({ employee, compact = false }) {
         <dd>{employee.grade || "—"}</dd>
         <dt>Role</dt>
         <dd>{formatRoles(employee)}</dd>
+        <dt>Reporting manager</dt>
+        <dd>{managerText || "—"}</dd>
       </dl>
     </section>
   );

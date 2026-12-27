@@ -43,7 +43,9 @@ function getFilterChips(role) {
       {
         key: "PENDING_FINANCE",
         label: "Action required",
-        match: (item) => item.status === "PENDING_FINANCE",
+        match: (item) =>
+          item.status === "PENDING_FINANCE" &&
+          (item.current_status ?? item.status) === "PENDING_FINANCE",
       },
       {
         key: "AUTO_APPROVED",
@@ -74,7 +76,9 @@ function getFilterChips(role) {
       {
         key: "FLAGGED_FOR_AUDIT",
         label: "Action required",
-        match: (item) => item.status === "FLAGGED_FOR_AUDIT",
+        match: (item) =>
+          item.status === "FLAGGED_FOR_AUDIT" &&
+          (item.current_status ?? item.status) === "FLAGGED_FOR_AUDIT",
       },
       {
         key: "AUTO_APPROVED",

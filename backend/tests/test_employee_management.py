@@ -162,9 +162,35 @@ def test_hr_can_create_edit_and_deactivate_employee() -> None:
             json={"email": body["email"], "password": DEMO_PASSWORD},
         )
         assert login.status_code == 401
+
+        activated = client.post(
+            f"/api/employees/{created_id}/activate",
+            headers=headers,
+        )
+        assert activated.status_code == 200
+        assert activated.json()["is_active"] is True
+
+        login_after = client.post(
+            "/api/auth/login",
+            json={"email": body["email"], "password": DEMO_PASSWORD},
+        )
+        assert login_after.status_code == 200
     finally:
         if created_id is not None:
             _delete_employee(created_id)
+
+
+def test_hr_cannot_deactivate_self_or_system_actor() -> None:
+    _require_postgres()
+    client = TestClient(create_app())
+    client._skip_test_auth = True
+    headers = _login(client, "e501@company.com")
+
+    self_deactivate = client.post("/api/employees/501/deactivate", headers=headers)
+    assert self_deactivate.status_code == 403
+
+    sys_deactivate = client.post("/api/employees/1/deactivate", headers=headers)
+    assert sys_deactivate.status_code == 403
 
 
 def test_hr_cannot_change_own_grade_or_roles() -> None:

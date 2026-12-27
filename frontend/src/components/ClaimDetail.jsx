@@ -1,6 +1,30 @@
 import { categoryLabel } from "../categories";
 import { claimStatusLabel } from "../claimStatus";
 
+function formatClaimant(claim) {
+  const name = claim.employee_name;
+  const parts = [];
+  if (claim.employee_code) {
+    parts.push(claim.employee_code);
+  } else if (claim.employee_id !== undefined && claim.employee_id !== null) {
+    parts.push(`#${claim.employee_id}`);
+  }
+  if (claim.department) {
+    parts.push(claim.department);
+  }
+  if (name && parts.length) {
+    return `${name} (${parts.join(" · ")})`;
+  }
+  return name || parts.join(" · ") || "—";
+}
+
+function statusPillClass(status) {
+  if (typeof status !== "string" || !status) {
+    return "status-pill";
+  }
+  return `status-pill status-pill-${status.toLowerCase()}`;
+}
+
 export default function ClaimDetail({ claim, isLoading, error }) {
   if (isLoading) {
     return (
@@ -45,13 +69,24 @@ export default function ClaimDetail({ claim, isLoading, error }) {
 
   return (
     <section className="panel">
-      <h2>Claim detail</h2>
+      <div className="notifications-header">
+        <h2>{claim.id ? `Claim detail — #${claim.id}` : "Claim detail"}</h2>
+        {claim.status ? (
+          <span className={statusPillClass(claim.status)}>
+            {claimStatusLabel(claim.status)}
+          </span>
+        ) : null}
+      </div>
       {managerReviewReason && (
         <div className="warning-banner" role="status">
           {managerReviewReason}
         </div>
       )}
       <dl className="profile-grid">
+        <dt>Claim ticket</dt>
+        <dd className="mono-label">{claim.id ? `#${claim.id}` : "—"}</dd>
+        <dt>Claimant</dt>
+        <dd>{formatClaimant(claim)}</dd>
         <dt>Merchant</dt>
         <dd>{claim.merchant}</dd>
         <dt>Date</dt>

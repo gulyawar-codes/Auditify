@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from app.domain.enums import Severity
+from app.domain.reimbursement_policy import is_uncapped_grade
 from app.rules.base import BasePolicyRule, RuleViolation, violation
 from app.rules.context import RuleContext
 
@@ -9,6 +10,8 @@ class CategoryCapRule(BasePolicyRule):
     code = "CATEGORY_CAP"
 
     def evaluate(self, context: RuleContext) -> RuleViolation | None:
+        if is_uncapped_grade(context.grade):
+            return None
         if context.get_limit is None:
             return None
 

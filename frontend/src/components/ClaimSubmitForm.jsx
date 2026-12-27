@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { REIMBURSEMENT_CATEGORIES } from "../categories";
+import EmployeeProfile from "./EmployeeProfile";
 import {
   MAX_CLAIM_AGE_DAYS,
   addDays,
@@ -20,6 +21,7 @@ const EMPTY_CLAIM = {
 };
 
 export default function ClaimSubmitForm({
+  employee,
   isSubmitting,
   isParsing,
   parseWarning,
@@ -109,6 +111,7 @@ export default function ClaimSubmitForm({
   return (
     <section className="panel">
       <h2>Submit a claim</h2>
+      <EmployeeProfile employee={employee} />
       <p className="hint-inline">
         Attach a receipt PDF or image. If the file cannot be read, enter the claim details
         manually.

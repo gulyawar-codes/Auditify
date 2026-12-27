@@ -18,7 +18,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
 
     application = FastAPI(
-        title="Smart Expense Auditor",
+        title="Auditify",
         version="0.1.0",
     )
 

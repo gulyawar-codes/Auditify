@@ -166,6 +166,7 @@ export default function EmployeeHome() {
           onSelect={handleSelectClaim}
         />
         <ClaimSubmitForm
+          employee={user}
           isSubmitting={isSubmitting}
           isParsing={isParsing}
           parseWarning={parseWarning}

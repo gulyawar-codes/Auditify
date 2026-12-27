@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 
 import { ApiError, login } from "../api/client";
 import { getHomePathForSession, loadSession, saveSession } from "../auth/session";
@@ -69,8 +69,11 @@ export default function LoginPage() {
   return (
     <main className="page-shell">
       <section className="card">
-        <h1>Smart Expense Auditor</h1>
+        <h1>Auditify</h1>
         <p className="subtitle">Sign in with your company email and password.</p>
+        <p className="login-home-link">
+          <Link to="/">Back to home</Link>
+        </p>
 
         {error && (
           <div className="error-banner" role="alert">

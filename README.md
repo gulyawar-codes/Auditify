@@ -1,4 +1,4 @@
-# Smart Expense Auditor System
+# Auditify
 
 Expense claim intake and audit for employees, reporting managers, Finance, HR, and MD.
 

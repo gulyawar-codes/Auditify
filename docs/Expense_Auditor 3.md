@@ -1,6 +1,6 @@
-Smart Corporate Expense Auditor & Fraud Policy Engine
+Auditify & Fraud Policy Engine
 # PROJECT DESCRIPTION
-The Smart Corporate Expense Auditor is a web application with a Python (FastAPI) backend and a basic React frontend UI that helps a company check employee expense claims quickly and fairly. It reads messy receipt text, checks it against company spending policies, flags suspicious claims, and keeps a full record of who approved or rejected what.
+Auditify is a web application with a Python (FastAPI) backend and a basic React frontend UI that helps a company check employee expense claims quickly and fairly. It reads messy receipt text, checks it against company spending policies, flags suspicious claims, and keeps a full record of who approved or rejected what.
 
 The system tackles real-world finance problems like:
 

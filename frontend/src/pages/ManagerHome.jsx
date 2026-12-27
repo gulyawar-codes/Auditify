@@ -285,6 +285,7 @@ export default function ManagerHome() {
           onSelect={loadSelectedClaim}
         />
         <ClaimSubmitForm
+          employee={user}
           isSubmitting={isSubmitting}
           isParsing={isParsing}
           parseWarning={parseWarning}

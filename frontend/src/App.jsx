@@ -1,9 +1,9 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
-import { getHomePathForSession, loadSession } from "./auth/session";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import EmployeeHome from "./pages/EmployeeHome";
 import FinanceHome from "./pages/FinanceHome";
+import HomePage from "./pages/HomePage";
 import HrHome from "./pages/HrHome";
 import LoginPage from "./pages/LoginPage";
 import ManagerHome from "./pages/ManagerHome";
@@ -11,17 +11,11 @@ import MdHome from "./pages/MdHome";
 import PolicySettingsPage from "./pages/PolicySettingsPage";
 import ProtectedRoute from "./routes/ProtectedRoute";
 
-function RootRedirect() {
-  const session = loadSession();
-  const target = session ? getHomePathForSession(session) : null;
-  return <Navigate to={target || "/login"} replace />;
-}
-
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<RootRedirect />} />
+        <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route
           path="/employee"

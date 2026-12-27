@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 
-import { ApiError, decideRoleChangeRequest, listRoleChangeRequests, logout } from "../api/client";
-import { clearSession, loadSession } from "../auth/session";
+import { ApiError, decideRoleChangeRequest, listRoleChangeRequests } from "../api/client";
+import { loadSession } from "../auth/session";
+import AppShell from "../components/AppShell";
 
 function errorMessage(err) {
   if (err instanceof ApiError) {
@@ -12,7 +12,6 @@ function errorMessage(err) {
 }
 
 export default function MdHome() {
-  const navigate = useNavigate();
   const user = loadSession();
   const [requests, setRequests] = useState([]);
   const [notes, setNotes] = useState({});
@@ -33,12 +32,6 @@ export default function MdHome() {
     loadRequests();
   }, [user?.id]);
 
-  async function handleLogout() {
-    await logout();
-    clearSession();
-    navigate("/login", { replace: true });
-  }
-
   async function handleDecision(requestId, decision) {
     const note = (notes[requestId] || "").trim();
     if (!note) {
@@ -57,18 +50,14 @@ export default function MdHome() {
   }
 
   return (
-    <main className="page-shell employee-shell">
-      <section className="card card-wide">
-        <div className="page-header">
-          <div>
-            <span className="badge">MD</span>
-            <h1>{user?.name}</h1>
-            <p className="subtitle">Approve or reject pending Finance-role requests.</p>
-          </div>
-          <button className="btn btn-secondary btn-inline" type="button" onClick={handleLogout}>
-            Log out
-          </button>
+    <AppShell queueCount={requests.length}>
+      <div className="ws-header">
+        <div>
+          <h1>Role Change Requests</h1>
+          <p className="ws-subtitle">Approve or reject pending Finance-role requests.</p>
         </div>
+      </div>
+      <section className="ws-card">
 
         {error && (
           <div className="error-banner" role="alert">
@@ -133,6 +122,6 @@ export default function MdHome() {
           )}
         </section>
       </section>
-    </main>
+    </AppShell>
   );
 }

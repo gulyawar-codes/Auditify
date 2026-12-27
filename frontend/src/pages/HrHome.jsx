@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 
 import {
   ApiError,
@@ -8,10 +7,10 @@ import {
   listDepartments,
   listEmployees,
   listGrades,
-  logout,
   updateEmployee,
 } from "../api/client";
-import { clearSession, loadSession } from "../auth/session";
+import { loadSession } from "../auth/session";
+import AppShell from "../components/AppShell";
 
 const EMPTY_FORM = {
   employee_code: "",
@@ -33,7 +32,6 @@ function errorMessage(err) {
 }
 
 export default function HrHome() {
-  const navigate = useNavigate();
   const user = loadSession();
   const [employees, setEmployees] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -63,12 +61,6 @@ export default function HrHome() {
   useEffect(() => {
     loadAll();
   }, [user?.id]);
-
-  async function handleLogout() {
-    await logout();
-    clearSession();
-    navigate("/login", { replace: true });
-  }
 
   function startEdit(employee) {
     setEditingId(employee.id);
@@ -140,18 +132,14 @@ export default function HrHome() {
   }
 
   return (
-    <main className="page-shell employee-shell">
-      <section className="card card-wide">
-        <div className="page-header">
-          <div>
-            <span className="badge">HR</span>
-            <h1>{user?.name}</h1>
-            <p className="subtitle">Add, edit, and deactivate employees.</p>
-          </div>
-          <button className="btn btn-secondary btn-inline" type="button" onClick={handleLogout}>
-            Log out
-          </button>
+    <AppShell>
+      <div className="ws-header">
+        <div>
+          <h1>Employee Directory</h1>
+          <p className="ws-subtitle">Add, edit, and deactivate employees.</p>
         </div>
+      </div>
+      <section className="ws-card">
 
         {error && (
           <div className="error-banner" role="alert">
@@ -319,6 +307,6 @@ export default function HrHome() {
           </div>
         </section>
       </section>
-    </main>
+    </AppShell>
   );
 }

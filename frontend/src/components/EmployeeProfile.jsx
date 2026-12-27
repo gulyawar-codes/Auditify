@@ -8,9 +8,39 @@ function formatRoles(employee) {
   return "—";
 }
 
-export default function EmployeeProfile({ employee }) {
+function getInitials(name) {
+  if (!name || typeof name !== "string") {
+    return "U";
+  }
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+export default function EmployeeProfile({ employee, compact = false }) {
   if (!employee) {
     return null;
+  }
+
+  if (compact) {
+    return (
+      <div className="identity-strip" aria-label="Claim profile">
+        <div className="identity-strip-left">
+          <span className="identity-strip-avatar">{getInitials(employee.name)}</span>
+          <strong>{employee.name || "—"}</strong>
+          <span className="identity-strip-meta">
+            #{employee.id}
+            {employee.email ? ` · ${employee.email}` : ""}
+            {employee.department ? ` · ${employee.department}` : ""}
+          </span>
+        </div>
+        <span className="badge" style={{ marginBottom: 0 }}>
+          {employee.grade || formatRoles(employee)}
+        </span>
+      </div>
+    );
   }
 
   return (

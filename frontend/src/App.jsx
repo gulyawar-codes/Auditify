@@ -8,7 +8,9 @@ import HrHome from "./pages/HrHome";
 import LoginPage from "./pages/LoginPage";
 import ManagerHome from "./pages/ManagerHome";
 import MdHome from "./pages/MdHome";
+import NotificationsPage from "./pages/NotificationsPage";
 import PolicySettingsPage from "./pages/PolicySettingsPage";
+import SubmitClaimPage from "./pages/SubmitClaimPage";
 import ProtectedRoute from "./routes/ProtectedRoute";
 
 export default function App() {
@@ -17,6 +19,22 @@ export default function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/notifications"
+          element={
+            <ProtectedRoute allowedRole="AUTHENTICATED">
+              <NotificationsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/submit"
+          element={
+            <ProtectedRoute allowedRole="EMPLOYEE">
+              <SubmitClaimPage />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/employee"
           element={

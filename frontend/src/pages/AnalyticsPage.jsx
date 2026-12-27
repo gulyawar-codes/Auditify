@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
 
 import {
   ApiError,
@@ -7,9 +6,9 @@ import {
   downloadReport,
   getMonthlySpend,
   getTopFlags,
-  logout,
 } from "../api/client";
-import { clearSession, loadSession } from "../auth/session";
+import { loadSession } from "../auth/session";
+import AppShell from "../components/AppShell";
 
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
 const EXPORT_FORMATS = [
@@ -47,7 +46,6 @@ function formatTurnaround(value) {
 }
 
 export default function AnalyticsPage() {
-  const navigate = useNavigate();
   const user = loadSession();
   const [monthInput, setMonthInput] = useState("");
   const [appliedMonth, setAppliedMonth] = useState("");
@@ -84,12 +82,6 @@ export default function AnalyticsPage() {
   useEffect(() => {
     loadReports(appliedMonth);
   }, [user?.id, appliedMonth]);
-
-  async function handleLogout() {
-    await logout();
-    clearSession();
-    navigate("/login", { replace: true });
-  }
 
   function handleMonthSubmit(event) {
     event.preventDefault();
@@ -128,37 +120,22 @@ export default function AnalyticsPage() {
     }
   }
 
-  const isFinance = Array.isArray(user?.roles) && user.roles.includes("FINANCE");
-  const homePath = isFinance ? "/finance" : "/manager";
-  const homeLabel = isFinance ? "Back to Finance home" : "Back to manager home";
-
   const employees = topFlags?.top_flagged_employees || [];
   const rules = topFlags?.most_triggered_rules || [];
   const turnaroundMissing =
     topFlags != null && topFlags.average_turnaround_hours == null;
 
   return (
-    <main className="page-shell employee-shell">
-      <section className="card card-wide">
-        <div className="page-header">
-          <div>
-            <span className={isFinance ? "badge badge-finance" : "badge badge-manager"}>
-              {isFinance ? "FINANCE" : "MANAGER"}
-            </span>
-            <h1>Analytics</h1>
-            <p className="subtitle">
-              Monthly spend, top flags, and report exports for {user?.name}.
-            </p>
-          </div>
-          <div className="header-actions">
-            <Link className="btn btn-secondary btn-inline" to={homePath}>
-              {homeLabel}
-            </Link>
-            <button className="btn btn-secondary btn-inline" type="button" onClick={handleLogout}>
-              Log out
-            </button>
-          </div>
+    <AppShell>
+      <div className="ws-header">
+        <div>
+          <h1>Analytics</h1>
+          <p className="ws-subtitle">
+            Monthly spend, top flags, and report exports for {user?.name}.
+          </p>
         </div>
+      </div>
+      <section className="ws-card">
 
         {isLoading && <p className="empty-state">Loading reports...</p>}
         {loadError && (
@@ -347,6 +324,6 @@ export default function AnalyticsPage() {
           </>
         )}
       </section>
-    </main>
+    </AppShell>
   );
 }

@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
 
 import {
   ApiError,
   listPolicyLimitChanges,
   listPolicyLimits,
-  logout,
   updatePolicyLimit,
 } from "../api/client";
-import { clearSession, loadSession } from "../auth/session";
+import { loadSession } from "../auth/session";
+import AppShell from "../components/AppShell";
 import { categoryLabel } from "../categories";
 
 function errorMessage(err) {
@@ -48,7 +47,6 @@ function formatTimestamp(value) {
 }
 
 export default function PolicySettingsPage() {
-  const navigate = useNavigate();
   const user = loadSession();
   const [policies, setPolicies] = useState([]);
   const [drafts, setDrafts] = useState({});
@@ -86,12 +84,6 @@ export default function PolicySettingsPage() {
   useEffect(() => {
     loadAll();
   }, [user?.id]);
-
-  async function handleLogout() {
-    await logout();
-    clearSession();
-    navigate("/login", { replace: true });
-  }
 
   function updateDraft(policyId, field, value) {
     setDrafts((current) => ({
@@ -147,25 +139,16 @@ export default function PolicySettingsPage() {
   }
 
   return (
-    <main className="page-shell employee-shell">
-      <section className="card card-wide">
-        <div className="page-header">
-          <div>
-            <span className="badge badge-manager">MANAGER</span>
-            <h1>Policy settings</h1>
-            <p className="subtitle">
-              Edit per-person reimbursement limits and review recent changes.
-            </p>
-          </div>
-          <div className="header-actions">
-            <Link className="btn btn-secondary btn-inline" to="/manager">
-              Back to manager home
-            </Link>
-            <button className="btn btn-secondary btn-inline" type="button" onClick={handleLogout}>
-              Log out
-            </button>
-          </div>
+    <AppShell>
+      <div className="ws-header">
+        <div>
+          <h1>Policy Settings</h1>
+          <p className="ws-subtitle">
+            Edit per-person reimbursement limits and review recent changes.
+          </p>
         </div>
+      </div>
+      <section className="ws-card">
 
         {loadError && (
           <div className="error-banner" role="alert">
@@ -311,6 +294,6 @@ export default function PolicySettingsPage() {
           )}
         </section>
       </section>
-    </main>
+    </AppShell>
   );
 }

@@ -26,6 +26,7 @@ export default function ClaimSubmitForm({
   isParsing,
   parseWarning,
   receiptId,
+  compactProfile = false,
   onParseFile,
   onSubmitClaim,
 }) {
@@ -111,7 +112,7 @@ export default function ClaimSubmitForm({
   return (
     <section className="panel">
       <h2>Submit a claim</h2>
-      <EmployeeProfile employee={employee} />
+      <EmployeeProfile employee={employee} compact={compactProfile} />
       <p className="hint-inline">
         Attach a receipt PDF or image. If the file cannot be read, enter the claim details
         manually.

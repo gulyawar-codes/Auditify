@@ -28,6 +28,9 @@ export function canAccessRoute(session, allowedRole) {
     return false;
   }
   const roles = Array.isArray(session.roles) ? session.roles : [];
+  if (allowedRole === "AUTHENTICATED") {
+    return getHomePathForSession(session) !== null;
+  }
   if (allowedRole === "EMPLOYEE") {
     return roles.includes("EMPLOYEE");
   }

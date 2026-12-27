@@ -53,7 +53,7 @@ class _InvalidRoleEmployeeRepository:
             email=email.strip().lower(),
             grade="JUNIOR",
             department="Test",
-            role="UNKNOWN",
+            roles=["UNKNOWN"],
             password_hash=hash_password(PASSWORD),
             is_active=True,
         )
@@ -87,11 +87,16 @@ def test_login_junior_employee_returns_token_and_employee_role() -> None:
     assert body["access_token"]
     assert body["user"] == {
         "id": 102,
+        "employee_code": "E102",
         "name": "Rahul Mehta",
         "email": "e102@company.com",
-        "grade": "JUNIOR",
         "department": "Sales",
-        "role": "EMPLOYEE",
+        "grade": "JUNIOR",
+        "designation": "Junior Associate",
+        "manager_id": 203,
+        "manager_name": "Neha Sharma",
+        "roles": ["EMPLOYEE"],
+        "has_reports": False,
     }
 
 
@@ -102,9 +107,10 @@ def test_login_manager_and_finance_succeed() -> None:
     manager = _login(client, "e201@company.com")
     finance = _login(client, "e301@company.com")
     assert manager.status_code == 200
-    assert manager.json()["user"]["role"] == "MANAGER"
+    assert manager.json()["user"]["roles"] == ["EMPLOYEE"]
+    assert manager.json()["user"]["has_reports"] is True
     assert finance.status_code == 200
-    assert finance.json()["user"]["role"] == "FINANCE"
+    assert finance.json()["user"]["roles"] == ["EMPLOYEE", "FINANCE"]
 
 
 def test_login_wrong_password_returns_401() -> None:

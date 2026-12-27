@@ -11,17 +11,23 @@ from app.ocr.tesseract_reader import TesseractOcrReader
 from app.parsers.factory import build_receipt_parser
 from app.repositories.audit_flag_repository import AuditFlagRepository
 from app.repositories.audit_log_repository import AuditLogRepository
+from app.repositories.department_repository import DepartmentRepository
 from app.repositories.employee_repository import EmployeeRepository
 from app.repositories.expense_repository import ExpenseRepository
+from app.repositories.grade_repository import GradeRepository
+from app.repositories.role_repository import RoleRepository
 from app.repositories.finance_repository import FinanceRepository
+from app.repositories.notification_repository import NotificationRepository
 from app.repositories.policy_repository import PolicyRepository
 from app.repositories.receipt_repository import ReceiptRepository
 from app.repositories.report_repository import ReportRepository
 from app.rules.engine import build_default_engine
 from app.scoring.risk_scorer import RiskScorer
 from app.services.auth_service import AuthService
+from app.services.employee_service import EmployeeService
 from app.services.expense_audit_service import ExpenseAuditService
 from app.services.finance_service import FinanceService
+from app.services.notification_service import NotificationService
 from app.services.policy_service import PolicyService
 from app.services.report_export_service import ReportExportService
 from app.services.report_service import ReportService
@@ -43,6 +49,18 @@ def get_finance_repository(db: Session = Depends(get_db)) -> FinanceRepository:
     return FinanceRepository(db)
 
 
+def get_department_repository(db: Session = Depends(get_db)) -> DepartmentRepository:
+    return DepartmentRepository(db)
+
+
+def get_grade_repository(db: Session = Depends(get_db)) -> GradeRepository:
+    return GradeRepository(db)
+
+
+def get_role_repository(db: Session = Depends(get_db)) -> RoleRepository:
+    return RoleRepository(db)
+
+
 def get_policy_repository(db: Session = Depends(get_db)) -> PolicyRepository:
     return PolicyRepository(db)
 
@@ -61,6 +79,10 @@ def get_audit_log_repository(db: Session = Depends(get_db)) -> AuditLogRepositor
 
 def get_report_repository(db: Session = Depends(get_db)) -> ReportRepository:
     return ReportRepository(db)
+
+
+def get_notification_repository(db: Session = Depends(get_db)) -> NotificationRepository:
+    return NotificationRepository(db)
 
 
 def get_auth_service(
@@ -164,6 +186,22 @@ def get_expense_audit_service(
         audit_log_repo=audit_log_repo,
         receipt_repo=receipt_repo,
     )
+
+
+def get_notification_service(
+    notification_repo: NotificationRepository = Depends(get_notification_repository),
+) -> NotificationService:
+    return NotificationService(notification_repo)
+
+
+def get_employee_service(
+    db: Session = Depends(get_db),
+    employee_repo: EmployeeRepository = Depends(get_employee_repository),
+    department_repo: DepartmentRepository = Depends(get_department_repository),
+    grade_repo: GradeRepository = Depends(get_grade_repository),
+    role_repo: RoleRepository = Depends(get_role_repository),
+) -> EmployeeService:
+    return EmployeeService(db, employee_repo, department_repo, grade_repo, role_repo)
 
 
 def get_finance_service(

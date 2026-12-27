@@ -17,6 +17,7 @@ import AuditLog from "../components/AuditLog";
 import ClaimDetail from "../components/ClaimDetail";
 import ClaimSubmitForm from "../components/ClaimSubmitForm";
 import FlaggedQueue from "../components/FlaggedQueue";
+import NotificationsPanel from "../components/NotificationsPanel";
 import ReviewForm from "../components/ReviewForm";
 import { claimStatusLabel } from "../claimStatus";
 
@@ -96,6 +97,7 @@ export default function ManagerHome() {
   const [isAuditLoading, setIsAuditLoading] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [notificationRefresh, setNotificationRefresh] = useState(0);
 
   async function loadQueue() {
     if (!user?.id) {
@@ -162,6 +164,7 @@ export default function ManagerHome() {
   async function handleSubmitCreated(created) {
     setSubmitResult(created);
     await loadQueue();
+    setNotificationRefresh((value) => value + 1);
     if (created.status === "FLAGGED_FOR_AUDIT") {
       await loadSelectedClaim(created.id);
     }
@@ -216,6 +219,7 @@ export default function ManagerHome() {
       await reviewClaim(selectedId, user.id, decision, note);
       await loadQueue();
       await loadSelectedClaim(selectedId);
+      setNotificationRefresh((value) => value + 1);
       return true;
     } catch (err) {
       setReviewError(reviewErrorMessage(err));
@@ -276,6 +280,10 @@ export default function ManagerHome() {
           </div>
         )}
 
+        <NotificationsPanel
+          refreshKey={notificationRefresh}
+          onSelect={loadSelectedClaim}
+        />
         <ClaimSubmitForm
           isSubmitting={isSubmitting}
           isParsing={isParsing}

@@ -118,7 +118,7 @@ def test_approve_with_note_updates_status_and_writes_audit_row(client: TestClien
         response = client.patch(
             f"/api/claims/{claim['id']}/review",
             json={
-                "manager_id": 201,
+                "manager_id": 203,
                 "decision": "APPROVE",
                 "note": "  Within policy after review  ",
             },
@@ -126,7 +126,7 @@ def test_approve_with_note_updates_status_and_writes_audit_row(client: TestClien
         assert response.status_code == 200
         body = response.json()
         assert body["status"] == "PENDING_FINANCE"
-        assert body["manager_approved_by"] == 201
+        assert body["manager_approved_by"] == 203
         assert body["flags"]
         assert body["ai_summary"]
 
@@ -135,7 +135,7 @@ def test_approve_with_note_updates_status_and_writes_audit_row(client: TestClien
         review_row = logs[-1]
         assert review_row.from_status == "FLAGGED_FOR_AUDIT"
         assert review_row.to_status == "PENDING_FINANCE"
-        assert review_row.actor_id == 201
+        assert review_row.actor_id == 203
         assert review_row.note == "Within policy after review"
         assert review_row.timestamp is not None
     finally:
@@ -152,7 +152,7 @@ def test_reject_with_note_updates_status(client: TestClient) -> None:
         response = client.patch(
             f"/api/claims/{claim['id']}/review",
             json={
-                "manager_id": 201,
+                "manager_id": 203,
                 "decision": "REJECT",
                 "note": "Split bill to dodge cap",
             },
@@ -172,7 +172,7 @@ def test_missing_note_returns_422(client: TestClient) -> None:
 
         response = client.patch(
             f"/api/claims/{claim['id']}/review",
-            json={"manager_id": 201, "decision": "REJECT"},
+            json={"manager_id": 203, "decision": "REJECT"},
         )
         assert response.status_code == 422
         assert _claim_status(claim["id"]) == "FLAGGED_FOR_AUDIT"
@@ -190,7 +190,7 @@ def test_blank_note_returns_422(client: TestClient) -> None:
 
         response = client.patch(
             f"/api/claims/{claim['id']}/review",
-            json={"manager_id": 201, "decision": "REJECT", "note": "   "},
+            json={"manager_id": 203, "decision": "REJECT", "note": "   "},
         )
         assert response.status_code == 422
         assert _claim_status(claim["id"]) == "FLAGGED_FOR_AUDIT"
@@ -275,7 +275,7 @@ def test_second_decision_returns_409(client: TestClient) -> None:
         first = client.patch(
             f"/api/claims/{claim['id']}/review",
             json={
-                "manager_id": 201,
+                "manager_id": 203,
                 "decision": "REJECT",
                 "note": "Split bill to dodge cap",
             },
@@ -285,7 +285,7 @@ def test_second_decision_returns_409(client: TestClient) -> None:
         second = client.patch(
             f"/api/claims/{claim['id']}/review",
             json={
-                "manager_id": 201,
+                "manager_id": 203,
                 "decision": "APPROVE",
                 "note": "Changed my mind",
             },
@@ -302,7 +302,7 @@ def test_unknown_claim_returns_404(client: TestClient) -> None:
     response = client.patch(
         "/api/claims/999999/review",
         json={
-            "manager_id": 201,
+            "manager_id": 203,
             "decision": "REJECT",
             "note": "Split bill to dodge cap",
         },
@@ -342,7 +342,7 @@ def test_auto_approved_claim_review_returns_409(client: TestClient) -> None:
         response = client.patch(
             f"/api/claims/{claim['id']}/review",
             json={
-                "manager_id": 201,
+                "manager_id": 203,
                 "decision": "REJECT",
                 "note": "Should not be reviewable",
             },
@@ -384,7 +384,7 @@ def test_audit_insert_failure_rolls_back_status(client: TestClient) -> None:
             service.review_claim(
                 claim["id"],
                 ReviewRequest(
-                    manager_id=201,
+                    manager_id=203,
                     decision="REJECT",
                     note="Split bill to dodge cap",
                 ),

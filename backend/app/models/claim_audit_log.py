@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Identity, Integer, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Identity, Index, Integer, String, Text, desc, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -8,6 +8,9 @@ from app.db.base import Base
 
 class ClaimAuditLog(Base):
     __tablename__ = "claim_audit_log"
+    __table_args__ = (
+        Index("ix_claim_audit_log_timestamp_id", desc("timestamp"), desc("id")),
+    )
 
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     claim_id: Mapped[int] = mapped_column(

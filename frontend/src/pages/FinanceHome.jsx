@@ -13,6 +13,7 @@ import { clearSession, loadSession } from "../auth/session";
 import { claimStatusLabel } from "../claimStatus";
 import AuditLog from "../components/AuditLog";
 import ClaimDetail from "../components/ClaimDetail";
+import NotificationsPanel from "../components/NotificationsPanel";
 import ReviewForm from "../components/ReviewForm";
 
 function errorMessage(err) {
@@ -74,6 +75,7 @@ export default function FinanceHome() {
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [isAuditLoading, setIsAuditLoading] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
+  const [notificationRefresh, setNotificationRefresh] = useState(0);
 
   async function loadQueue() {
     if (!user?.id) {
@@ -139,6 +141,7 @@ export default function FinanceHome() {
       await financeReviewClaim(selectedId, user.id, decision, note);
       await loadQueue();
       await loadSelectedClaim(selectedId);
+      setNotificationRefresh((value) => value + 1);
       return true;
     } catch (err) {
       setReviewError(reviewErrorMessage(err));
@@ -178,6 +181,10 @@ export default function FinanceHome() {
           </div>
         )}
 
+        <NotificationsPanel
+          refreshKey={notificationRefresh}
+          onSelect={loadSelectedClaim}
+        />
         <section className="panel">
           <h2>Finance review queue</h2>
           {!claims.length ? (

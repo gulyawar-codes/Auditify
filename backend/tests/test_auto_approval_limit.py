@@ -218,7 +218,7 @@ def test_clean_claim_above_limit_goes_to_manager_queue_with_note() -> None:
 
         queue = client.get(
             "/api/claims",
-            params={"status": "FLAGGED_FOR_AUDIT", "viewer_id": 201},
+            params={"status": "FLAGGED_FOR_AUDIT", "viewer_id": 203},
         )
         assert queue.status_code == 200
         assert body["id"] in {row["id"] for row in queue.json()}
@@ -226,7 +226,7 @@ def test_clean_claim_above_limit_goes_to_manager_queue_with_note() -> None:
         reviewed = client.patch(
             f"/api/claims/{body['id']}/review",
             json={
-                "manager_id": 201,
+                "manager_id": 203,
                 "decision": "APPROVE",
                 "note": "Clean claim approved",
             },

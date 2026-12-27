@@ -1,16 +1,49 @@
 export const SESSION_STORAGE_KEY = "expenseAuditor.session";
 
-export const ROLE_HOME_PATHS = {
-  EMPLOYEE: "/employee",
-  MANAGER: "/manager",
-  FINANCE: "/finance",
-};
-
-export function getHomePathForRole(role) {
-  if (typeof role !== "string") {
+export function getHomePathForSession(session) {
+  if (!session || typeof session !== "object") {
     return null;
   }
-  return ROLE_HOME_PATHS[role] ?? null;
+  const roles = Array.isArray(session.roles) ? session.roles : [];
+  if (roles.includes("HR_ADMIN")) {
+    return "/hr";
+  }
+  if (roles.includes("MD")) {
+    return "/md";
+  }
+  if (roles.includes("FINANCE")) {
+    return "/finance";
+  }
+  if (session.has_reports) {
+    return "/manager";
+  }
+  if (roles.includes("EMPLOYEE")) {
+    return "/employee";
+  }
+  return null;
+}
+
+export function canAccessRoute(session, allowedRole) {
+  if (!session) {
+    return false;
+  }
+  const roles = Array.isArray(session.roles) ? session.roles : [];
+  if (allowedRole === "EMPLOYEE") {
+    return roles.includes("EMPLOYEE");
+  }
+  if (allowedRole === "MANAGER") {
+    return Boolean(session.has_reports);
+  }
+  if (allowedRole === "FINANCE") {
+    return roles.includes("FINANCE");
+  }
+  if (allowedRole === "HR_ADMIN") {
+    return roles.includes("HR_ADMIN");
+  }
+  if (allowedRole === "MD") {
+    return roles.includes("MD");
+  }
+  return false;
 }
 
 function isValidSession(value) {
@@ -22,7 +55,8 @@ function isValidSession(value) {
     typeof value.email === "string" &&
     typeof value.token === "string" &&
     value.token.trim() !== "" &&
-    getHomePathForRole(value.role) !== null
+    Array.isArray(value.roles) &&
+    getHomePathForSession(value) !== null
   );
 }
 

@@ -4,6 +4,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.employee import Employee
 from app.models.expense_claim import ExpenseClaim
 from app.rules.context import merchant_match_key
 
@@ -48,8 +49,13 @@ class ExpenseRepository:
         self,
         employee_id: int | None = None,
         status: str | None = None,
+        manager_id: int | None = None,
     ) -> list[ExpenseClaim]:
         stmt = select(ExpenseClaim)
+        if manager_id is not None:
+            stmt = stmt.join(Employee, Employee.id == ExpenseClaim.employee_id).where(
+                Employee.manager_id == manager_id
+            )
         if employee_id is not None:
             stmt = stmt.where(ExpenseClaim.employee_id == employee_id)
         if status is not None:

@@ -321,6 +321,65 @@ export async function updatePolicyLimit(policyId, payload) {
   });
 }
 
+export async function listNotifications(limit = 20) {
+  const params = new URLSearchParams({
+    limit: String(limit),
+  });
+  return requestJson(`/api/notifications?${params.toString()}`);
+}
+
+export async function listEmployees() {
+  return requestJson("/api/employees");
+}
+
+export async function listDepartments() {
+  return requestJson("/api/departments");
+}
+
+export async function listGrades() {
+  return requestJson("/api/grades");
+}
+
+export async function createEmployee(payload) {
+  return requestJson("/api/employees", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateEmployee(employeeId, payload) {
+  return requestJson(`/api/employees/${employeeId}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deactivateEmployee(employeeId) {
+  return requestJson(`/api/employees/${employeeId}/deactivate`, {
+    method: "POST",
+  });
+}
+
+export async function listRoleChangeRequests() {
+  return requestJson("/api/role-change-requests");
+}
+
+export async function decideRoleChangeRequest(requestId, decision, note) {
+  return requestJson(`/api/role-change-requests/${requestId}/decision`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ decision, note }),
+  });
+}
+
 export async function listPolicyLimitChanges(viewerId, limit = 50) {
   const params = new URLSearchParams({
     viewer_id: String(viewerId),

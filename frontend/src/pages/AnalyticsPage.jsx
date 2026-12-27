@@ -128,7 +128,7 @@ export default function AnalyticsPage() {
     }
   }
 
-  const isFinance = user?.role === "FINANCE";
+  const isFinance = Array.isArray(user?.roles) && user.roles.includes("FINANCE");
   const homePath = isFinance ? "/finance" : "/manager";
   const homeLabel = isFinance ? "Back to Finance home" : "Back to manager home";
 

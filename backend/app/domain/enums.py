@@ -5,6 +5,7 @@ class Grade(StrEnum):
     JUNIOR = "JUNIOR"
     SENIOR = "SENIOR"
     MANAGER = "MANAGER"
+    DIRECTOR = "DIRECTOR"
 
 
 class Category(StrEnum):
@@ -38,5 +39,7 @@ class Severity(StrEnum):
 
 class Role(StrEnum):
     EMPLOYEE = "EMPLOYEE"
-    MANAGER = "MANAGER"
     FINANCE = "FINANCE"
+    HR_ADMIN = "HR_ADMIN"
+    MD = "MD"
+    SYS_ADMIN = "SYS_ADMIN"

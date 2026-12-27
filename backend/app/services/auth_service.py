@@ -2,7 +2,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.security import create_access_token, verify_password
-from app.domain.roles import role_of
+from app.domain.roles import roles_of
 from app.models.employee import Employee
 from app.repositories.employee_repository import EmployeeRepository
 from app.schemas.auth import LoginResponse, UserProfile
@@ -38,17 +38,32 @@ class AuthService:
 
         profile = self.to_profile(employee)
         return LoginResponse(
-            access_token=create_access_token(employee_id=employee.id, role=profile.role),
+            access_token=create_access_token(
+                employee_id=employee.id,
+                role=",".join(sorted(profile.roles)),
+            ),
             token_type="bearer",
             user=profile,
         )
 
     def to_profile(self, employee: Employee) -> UserProfile:
+        manager = getattr(employee, "manager", None)
+        manager_id = getattr(employee, "manager_id", None)
+        if manager is None and manager_id is not None:
+            manager = self.employee_repo.get_by_id(manager_id)
+        has_reports = False
+        if hasattr(self.employee_repo, "has_reports"):
+            has_reports = self.employee_repo.has_reports(employee.id)
         return UserProfile(
             id=employee.id,
+            employee_code=getattr(employee, "employee_code", f"E{employee.id}"),
             name=employee.name,
             email=employee.email,
-            grade=employee.grade,
             department=employee.department,
-            role=role_of(employee),
+            grade=employee.grade,
+            designation=getattr(employee, "designation", employee.grade),
+            manager_id=manager_id,
+            manager_name=manager.name if manager is not None else None,
+            roles=sorted(roles_of(employee)),
+            has_reports=has_reports,
         )

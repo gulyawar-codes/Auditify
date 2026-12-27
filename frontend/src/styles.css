@@ -420,3 +420,52 @@ body {
 .policy-reason-input {
   width: 190px;
 }
+
+.notifications-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.notifications-header h2 {
+  margin: 0;
+}
+
+.notification-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.notification-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background-color: #f9fafb;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notification-item:hover {
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.notification-message {
+  font-weight: 600;
+  color: #111827;
+}
+
+.notification-meta {
+  color: #6b7280;
+  font-size: 0.85rem;
+}

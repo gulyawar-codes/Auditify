@@ -14,6 +14,8 @@ from app.main import create_app
 from app.models.audit_flag import AuditFlag
 from app.models.claim_audit_log import ClaimAuditLog
 from app.models.employee import Employee
+from app.models.employee_role import EmployeeRole
+from app.models.role import Role
 from app.models.expense_claim import ExpenseClaim
 from app.models.policy_limit import PolicyLimit
 from app.repositories.audit_log_repository import AuditLogRepository
@@ -116,11 +118,11 @@ def _restore_policy(policy_id: int, max_amount: Decimal, allow_weekend: bool) ->
         session.close()
 
 
-def _manager_approve(client: TestClient, claim_id: int) -> dict:
+def _manager_approve(client: TestClient, claim_id: int, manager_id: int = 203) -> dict:
     response = client.patch(
         f"/api/claims/{claim_id}/review",
         json={
-            "manager_id": 201,
+            "manager_id": manager_id,
             "decision": "APPROVE",
             "note": "Manager reviewed",
         },
@@ -146,7 +148,7 @@ def test_clean_claim_under_finance_threshold_stays_manager_approved() -> None:
         created_ids.append(body["id"])
         reviewed = _manager_approve(client, body["id"])
         assert reviewed["status"] == "MANAGER_APPROVED"
-        assert reviewed["manager_approved_by"] == 201
+        assert reviewed["manager_approved_by"] == 203
     finally:
         _restore_policy(policy_id, original_amount, original_weekend)
         _delete_claims(created_ids)
@@ -254,12 +256,28 @@ def test_finance_separation_and_wrong_role_checks() -> None:
             category="CLIENT_MEAL",
         )
         created_ids.append(own["id"])
-        _manager_approve(client, own["id"])
+        _manager_approve(client, own["id"], manager_id=201)
         self_review = client.patch(
             f"/api/claims/{own['id']}/finance-review",
             json={"finance_id": 301, "decision": "APPROVE", "note": "Self review"},
         )
         assert self_review.status_code == 403
+        own_queue = client.get("/api/finance/queue", params={"viewer_id": 301})
+        senior_queue = client.get("/api/finance/queue", params={"viewer_id": 302})
+        assert own_queue.status_code == 200
+        assert own["id"] not in {row["id"] for row in own_queue.json()}
+        assert senior_queue.status_code == 200
+        assert own["id"] in {row["id"] for row in senior_queue.json()}
+        senior_review = client.patch(
+            f"/api/claims/{own['id']}/finance-review",
+            json={
+                "finance_id": 302,
+                "decision": "APPROVE",
+                "note": "Senior finance manager reviewed",
+            },
+        )
+        assert senior_review.status_code == 200
+        assert senior_review.json()["status"] == "FINANCE_APPROVED"
 
         other = submit_claim(
             client,
@@ -291,22 +309,25 @@ def test_finance_separation_and_wrong_role_checks() -> None:
 
         session = SessionLocal()
         try:
-            manager = session.get(Employee, 201)
+            manager = session.get(Employee, 203)
+            finance_role = session.query(Role).filter(Role.code == "FINANCE").one()
             assert manager is not None
-            manager.role = "FINANCE"
+            session.add(EmployeeRole(employee_id=203, role_id=finance_role.id))
             session.commit()
         finally:
             session.close()
         same_person = client.patch(
             f"/api/claims/{other['id']}/finance-review",
-            json={"finance_id": 201, "decision": "APPROVE", "note": "Same person second review"},
+            json={"finance_id": 203, "decision": "APPROVE", "note": "Same person second review"},
         )
         assert same_person.status_code == 403
         session = SessionLocal()
         try:
-            manager = session.get(Employee, 201)
-            assert manager is not None
-            manager.role = "MANAGER"
+            finance_role = session.query(Role).filter(Role.code == "FINANCE").one()
+            session.query(EmployeeRole).filter(
+                EmployeeRole.employee_id == 203,
+                EmployeeRole.role_id == finance_role.id,
+            ).delete()
             session.commit()
         finally:
             session.close()
@@ -406,7 +427,16 @@ def test_migration_is_idempotent() -> None:
     assert first == second
     session = SessionLocal()
     try:
-        role = session.execute(text("SELECT role FROM employees WHERE id = 301")).scalar()
+        role = session.execute(
+            text(
+                """
+                SELECT r.code
+                FROM employee_roles er
+                JOIN roles r ON r.id = er.role_id
+                WHERE er.employee_id = 301 AND r.code = 'FINANCE'
+                """
+            )
+        ).scalar()
         assert role == "FINANCE"
     finally:
         session.close()

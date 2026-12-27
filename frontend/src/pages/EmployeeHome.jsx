@@ -13,6 +13,7 @@ import { clearSession, loadSession } from "../auth/session";
 import ClaimDetail from "../components/ClaimDetail";
 import ClaimList from "../components/ClaimList";
 import ClaimSubmitForm from "../components/ClaimSubmitForm";
+import NotificationsPanel from "../components/NotificationsPanel";
 import { claimStatusLabel } from "../claimStatus";
 
 function errorMessage(err) {
@@ -40,6 +41,7 @@ export default function EmployeeHome() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [notificationRefresh, setNotificationRefresh] = useState(0);
 
   async function loadClaims() {
     if (!user?.id) {
@@ -96,6 +98,7 @@ export default function EmployeeHome() {
       setParseWarning("");
       await loadClaims();
       await handleSelectClaim(created.id);
+      setNotificationRefresh((value) => value + 1);
       return true;
     } catch (err) {
       setSubmitError(errorMessage(err));
@@ -158,6 +161,10 @@ export default function EmployeeHome() {
           </div>
         )}
 
+        <NotificationsPanel
+          refreshKey={notificationRefresh}
+          onSelect={handleSelectClaim}
+        />
         <ClaimSubmitForm
           isSubmitting={isSubmitting}
           isParsing={isParsing}

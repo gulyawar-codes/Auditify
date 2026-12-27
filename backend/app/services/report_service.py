@@ -5,7 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.exceptions import not_found_exception
 from app.domain.enums import Role
-from app.domain.roles import role_of
+from app.domain.roles import has_role
 from app.models.employee import Employee
 from app.repositories.employee_repository import EmployeeRepository
 from app.repositories.report_repository import ReportRepository
@@ -35,10 +35,10 @@ class ReportService:
             ) from exc
         if viewer is None:
             raise not_found_exception("Viewer not found")
-        if role_of(viewer) not in {Role.MANAGER, Role.FINANCE}:
+        if not has_role(viewer, Role.FINANCE) and not self.employee_repo.has_reports(viewer.id):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only a manager or Finance user can view reports",
+                detail="Only a reporting manager or Finance user can view reports",
             )
         return viewer
 

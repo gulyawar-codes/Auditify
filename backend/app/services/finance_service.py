@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import not_found_exception
 from app.domain.enums import ClaimStatus, Role
-from app.domain.roles import role_of
+from app.domain.roles import has_role
 from app.models.claim_audit_log import ClaimAuditLog
 from app.models.employee import Employee
 from app.repositories.audit_flag_repository import AuditFlagRepository
@@ -49,7 +49,8 @@ class FinanceService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Database error",
             ) from exc
-        return [self.claim_serializer._to_response(claim) for claim in claims]
+        visible = [claim for claim in claims if claim.employee_id != viewer_id]
+        return [self.claim_serializer._to_response(claim) for claim in visible]
 
     def review_claim(self, claim_id: int, payload: FinanceReviewRequest) -> ClaimResponse:
         try:
@@ -139,7 +140,7 @@ class FinanceService:
             ) from exc
         if actor is None:
             raise not_found_exception(missing_detail)
-        if actor.id == SYSTEM_ACTOR_ID or role_of(actor) != Role.FINANCE:
+        if actor.id == SYSTEM_ACTOR_ID or not has_role(actor, Role.FINANCE):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Only a Finance user can perform this action",

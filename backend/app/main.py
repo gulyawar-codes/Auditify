@@ -4,8 +4,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import models as _models  # noqa: F401
 from app.api.routers.auth import router as auth_router
 from app.api.routers.claims import router as claims_router
+from app.api.routers.employees import router as employees_router
 from app.api.routers.finance import router as finance_router
 from app.api.routers.health import router as health_router
+from app.api.routers.notifications import router as notifications_router
 from app.api.routers.policy import router as policy_router
 from app.api.routers.receipts import router as receipts_router
 from app.api.routers.reports import router as reports_router
@@ -31,7 +33,9 @@ def create_app() -> FastAPI:
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(claims_router)
+    application.include_router(employees_router)
     application.include_router(finance_router)
+    application.include_router(notifications_router)
     application.include_router(policy_router)
     application.include_router(receipts_router)
     application.include_router(reports_router)

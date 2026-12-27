@@ -1,17 +1,19 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
-import { getHomePathForRole, loadSession } from "./auth/session";
+import { getHomePathForSession, loadSession } from "./auth/session";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import EmployeeHome from "./pages/EmployeeHome";
 import FinanceHome from "./pages/FinanceHome";
+import HrHome from "./pages/HrHome";
 import LoginPage from "./pages/LoginPage";
 import ManagerHome from "./pages/ManagerHome";
+import MdHome from "./pages/MdHome";
 import PolicySettingsPage from "./pages/PolicySettingsPage";
 import ProtectedRoute from "./routes/ProtectedRoute";
 
 function RootRedirect() {
   const session = loadSession();
-  const target = session ? getHomePathForRole(session.role) : null;
+  const target = session ? getHomePathForSession(session) : null;
   return <Navigate to={target || "/login"} replace />;
 }
 
@@ -66,6 +68,22 @@ export default function App() {
           element={
             <ProtectedRoute allowedRole="FINANCE">
               <AnalyticsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/hr"
+          element={
+            <ProtectedRoute allowedRole="HR_ADMIN">
+              <HrHome />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/md"
+          element={
+            <ProtectedRoute allowedRole="MD">
+              <MdHome />
             </ProtectedRoute>
           }
         />

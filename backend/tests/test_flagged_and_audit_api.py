@@ -91,7 +91,7 @@ def test_flagged_queue_returns_flagged_claims_and_hides_approved(client: TestCli
 
         response = client.get(
             "/api/claims",
-            params={"status": "FLAGGED_FOR_AUDIT", "viewer_id": 201},
+            params={"status": "FLAGGED_FOR_AUDIT", "viewer_id": 203},
         )
         assert response.status_code == 200
         rows = response.json()
@@ -122,7 +122,7 @@ def test_empty_flagged_queue_returns_empty_list(client: TestClient) -> None:
 
     response = client.get(
         "/api/claims",
-        params={"status": "FLAGGED_FOR_AUDIT", "viewer_id": 201},
+        params={"status": "FLAGGED_FOR_AUDIT", "viewer_id": 203},
     )
     assert response.status_code == 200
     assert response.json() == []
@@ -177,7 +177,7 @@ def test_manager_can_read_any_claim(client: TestClient) -> None:
         claim = _submit(client, 102, _weekday_travel())
         created_ids.append(claim["id"])
 
-        response = client.get(f"/api/claims/{claim['id']}", params={"viewer_id": 201})
+        response = client.get(f"/api/claims/{claim['id']}", params={"viewer_id": 203})
         assert response.status_code == 200
         body = response.json()
         assert body["id"] == claim["id"]
@@ -196,7 +196,7 @@ def test_audit_log_order_matches_insert_order(client: TestClient) -> None:
         review = client.patch(
             f"/api/claims/{claim['id']}/review",
             json={
-                "manager_id": 201,
+                "manager_id": 203,
                 "decision": "REJECT",
                 "note": "Split bill to dodge cap",
             },
@@ -205,7 +205,7 @@ def test_audit_log_order_matches_insert_order(client: TestClient) -> None:
 
         response = client.get(
             f"/api/claims/{claim['id']}/audit-log",
-            params={"viewer_id": 201},
+            params={"viewer_id": 203},
         )
         assert response.status_code == 200
         rows = response.json()
@@ -215,8 +215,8 @@ def test_audit_log_order_matches_insert_order(client: TestClient) -> None:
             "REJECTED",
         ]
         assert rows[0]["actor_name"] == "System Actor"
-        assert rows[-1]["actor_id"] == 201
-        assert rows[-1]["actor_name"] == "Meera Kapoor"
+        assert rows[-1]["actor_id"] == 203
+        assert rows[-1]["actor_name"] == "Neha Sharma"
         assert rows[-1]["note"] == "Split bill to dodge cap"
         assert rows[-1]["from_status"] == "FLAGGED_FOR_AUDIT"
         timestamps = [row["timestamp"] for row in rows]
@@ -243,7 +243,7 @@ def test_employee_cannot_read_another_employees_audit_log(client: TestClient) ->
 
 def test_unknown_claim_audit_log_returns_404(client: TestClient) -> None:
     _require_postgres()
-    response = client.get("/api/claims/999999/audit-log", params={"viewer_id": 201})
+    response = client.get("/api/claims/999999/audit-log", params={"viewer_id": 203})
     assert response.status_code == 404
 
 
@@ -256,14 +256,14 @@ def test_rejected_claim_leaves_flagged_queue(client: TestClient) -> None:
 
         before = client.get(
             "/api/claims",
-            params={"status": "FLAGGED_FOR_AUDIT", "viewer_id": 201},
+            params={"status": "FLAGGED_FOR_AUDIT", "viewer_id": 203},
         )
         assert claim["id"] in {row["id"] for row in before.json()}
 
         review = client.patch(
             f"/api/claims/{claim['id']}/review",
             json={
-                "manager_id": 201,
+                "manager_id": 203,
                 "decision": "REJECT",
                 "note": "Split bill to dodge cap",
             },
@@ -272,7 +272,7 @@ def test_rejected_claim_leaves_flagged_queue(client: TestClient) -> None:
 
         after = client.get(
             "/api/claims",
-            params={"status": "FLAGGED_FOR_AUDIT", "viewer_id": 201},
+            params={"status": "FLAGGED_FOR_AUDIT", "viewer_id": 203},
         )
         assert after.status_code == 200
         assert claim["id"] not in {row["id"] for row in after.json()}
@@ -290,7 +290,7 @@ def test_lowercase_status_returns_422(client: TestClient) -> None:
     _require_postgres()
     response = client.get(
         "/api/claims",
-        params={"status": "flagged_for_audit", "viewer_id": 201},
+        params={"status": "flagged_for_audit", "viewer_id": 203},
     )
     assert response.status_code == 422
 

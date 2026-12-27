@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 
 import { ApiError, login } from "../api/client";
-import { getHomePathForRole, loadSession, saveSession } from "../auth/session";
+import { getHomePathForSession, loadSession, saveSession } from "../auth/session";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -13,7 +13,7 @@ export default function LoginPage() {
 
   const existingSession = loadSession();
   if (existingSession) {
-    const existingHome = getHomePathForRole(existingSession.role);
+    const existingHome = getHomePathForSession(existingSession);
     if (existingHome) {
       return <Navigate to={existingHome} replace />;
     }
@@ -38,7 +38,7 @@ export default function LoginPage() {
     try {
       const result = await login(trimmed, password);
       const user = result?.user;
-      const targetPath = getHomePathForRole(user?.role);
+      const targetPath = getHomePathForSession(user);
 
       if (!targetPath || !result?.access_token) {
         setError("Login failed. Try again.");
@@ -113,6 +113,8 @@ export default function LoginPage() {
         <div className="hint">
           Demo accounts: Employee <code>e102@company.com</code> &middot; Manager{" "}
           <code>e201@company.com</code> &middot; Finance <code>e301@company.com</code>
+          {" "}
+          &middot; MD <code>e401@company.com</code> &middot; HR <code>e501@company.com</code>
           <br />
           Password for every demo account: <code>DemoPass123!</code>
         </div>

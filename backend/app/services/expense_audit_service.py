@@ -16,7 +16,7 @@ from app.domain.reimbursement_policy import (
     today_ist,
     validate_submission_date,
 )
-from app.domain.roles import role_of
+from app.domain.roles import has_role
 from app.models.audit_flag import AuditFlag
 from app.models.claim_audit_log import ClaimAuditLog
 from app.models.employee import Employee
@@ -299,15 +299,17 @@ class ExpenseAuditService:
 
         viewer = self._require_viewer(viewer_id)
 
+        manager_id = None
         if employee_id is None:
-            if role_of(viewer) != Role.MANAGER:
+            if not self.employee_repo.has_reports(viewer.id):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Only a manager can list claims by status",
+                    detail="Only a reporting manager can list claims by status",
                 )
+            manager_id = viewer.id
         else:
-            self._require_employee(employee_id)
-            if role_of(viewer) != Role.MANAGER and viewer.id != employee_id:
+            target = self._require_employee(employee_id)
+            if viewer.id != employee_id and target.manager_id != viewer.id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Employees can list only their own claims",
@@ -317,6 +319,7 @@ class ExpenseAuditService:
             claims = self.expense_repo.list_filtered(
                 employee_id=employee_id,
                 status=status_filter,
+                manager_id=manager_id,
             )
         except SQLAlchemyError as exc:
             raise HTTPException(
@@ -381,10 +384,15 @@ class ExpenseAuditService:
             if manager is None:
                 raise not_found_exception("Manager not found")
 
-            if manager.id == SYSTEM_ACTOR_ID or role_of(manager) != Role.MANAGER:
+            claimant = self.employee_repo.get_by_id(claim.employee_id)
+            if (
+                manager.id == SYSTEM_ACTOR_ID
+                or claimant is None
+                or claimant.manager_id != manager.id
+            ):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Only a manager can review a claim",
+                    detail="Only the claimant's reporting manager can review a claim",
                 )
 
             if manager.id == claim.employee_id:
@@ -485,10 +493,12 @@ class ExpenseAuditService:
         return claim
 
     def _authorize_claim_view(self, viewer: Employee, claim: ExpenseClaim) -> None:
-        viewer_role = role_of(viewer)
-        if viewer_role == Role.MANAGER or viewer.id == claim.employee_id:
+        if viewer.id == claim.employee_id:
             return
-        if viewer_role == Role.FINANCE and self._finance_can_view(claim):
+        claimant = self.employee_repo.get_by_id(claim.employee_id)
+        if claimant is not None and claimant.manager_id == viewer.id:
+            return
+        if has_role(viewer, Role.FINANCE) and self._finance_can_view(claim):
             return
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

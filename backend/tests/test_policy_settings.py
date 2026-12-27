@@ -106,7 +106,7 @@ def test_policy_endpoints_access_control_and_validation() -> None:
     listing = client.get("/api/policy-limits", params={"viewer_id": 201})
     assert listing.status_code == 200
     rows = listing.json()
-    assert len(rows) == 18
+    assert len(rows) == 24
     junior_food = next(row for row in rows if row["grade"] == "JUNIOR" and row["category"] == "FOOD")
 
     # Employee and system actor cannot update.

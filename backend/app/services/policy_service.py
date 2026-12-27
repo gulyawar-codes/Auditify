@@ -5,8 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import not_found_exception
-from app.domain.enums import Role
-from app.domain.roles import role_of
+from app.domain.roles import has_role
 from app.models.employee import Employee
 from app.models.policy_limit import PolicyLimit
 from app.models.policy_limit_change import PolicyLimitChange
@@ -155,10 +154,10 @@ class PolicyService:
             ) from exc
         if actor is None:
             raise not_found_exception("Employee not found")
-        if actor.id == SYSTEM_ACTOR_ID or role_of(actor) != Role.MANAGER:
+        if actor.id == SYSTEM_ACTOR_ID or not self.employee_repo.has_reports(actor.id):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only a manager can access policy settings",
+                detail="Only a reporting manager can access policy settings",
             )
         return actor
 

@@ -36,11 +36,16 @@ class LoginRequest(BaseModel):
 
 class UserProfile(BaseModel):
     id: int
+    employee_code: str
     name: str
     email: EmailStr
-    grade: str
     department: str
-    role: str
+    grade: str
+    designation: str
+    manager_id: int | None = None
+    manager_name: str | None = None
+    roles: list[str]
+    has_reports: bool = False
 
 
 class LoginResponse(BaseModel):
@@ -51,11 +56,16 @@ class LoginResponse(BaseModel):
                 "token_type": "bearer",
                 "user": {
                     "id": 102,
+                    "employee_code": "E102",
                     "name": "Rahul Mehta",
                     "email": "e102@company.com",
-                    "grade": "JUNIOR",
                     "department": "Sales",
-                    "role": "EMPLOYEE",
+                    "grade": "JUNIOR",
+                    "designation": "Junior Associate",
+                    "manager_id": 201,
+                    "manager_name": "Meera Kapoor",
+                    "roles": ["EMPLOYEE"],
+                    "has_reports": False,
                 },
             }
         }

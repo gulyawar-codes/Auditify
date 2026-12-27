@@ -19,7 +19,7 @@ class PolicyLimit(Base):
     __tablename__ = "policy_limits"
     __table_args__ = (
         CheckConstraint(
-            "grade IN ('JUNIOR', 'SENIOR', 'MANAGER')",
+            "grade IN ('JUNIOR', 'SENIOR', 'MANAGER', 'DIRECTOR')",
             name="ck_policy_limits_grade",
         ),
         CheckConstraint(

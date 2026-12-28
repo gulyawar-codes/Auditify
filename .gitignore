@@ -40,5 +40,5 @@ Thumbs.db
 # Local planning docs (ignore entire docs folder)
 docs/PROJ-*.md
 
-docs/Auditify-*.md
+docs/AUDITIFY_*.md
 

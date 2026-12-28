@@ -37,5 +37,8 @@ Thumbs.db
 *.swp
 *~
 
-# Local planning docs
+# Local planning docs (ignore entire docs folder)
 docs/PROJ-*.md
+
+docs/Auditify-*.md
+

@@ -1,6 +1,17 @@
-Auditify & Fraud Policy Engine
+# Auditify — Expense Audit & Fraud Policy Engine
+
+| Field | Details |
+| --- | --- |
+| **Status** | Active Implementation |
+| **Audience** | Internal Leadership & Prospective Clients |
+| **Architecture** | React · FastAPI · PostgreSQL |
+| **Core Principle** | AI explains, deterministic rules decide |
+
+## Executive Summary
+Auditify automates employee expense claim intake, policy compliance checking, fraud detection, and multi-stage approval workflows with a full audit trail. Receipt extraction and plain-English summaries are powered by AI with offline fallbacks, while all approval, flagging, and reimbursement decisions are governed by transparent, auditable business rules.
+
 # PROJECT DESCRIPTION
-Auditify is a web application with a Python (FastAPI) backend and a basic React frontend UI that helps a company check employee expense claims quickly and fairly. It reads messy receipt text, checks it against company spending policies, flags suspicious claims, and keeps a full record of who approved or rejected what.
+Auditify is a web application with a Python (FastAPI) backend and a React frontend UI that helps a company check employee expense claims quickly and fairly. It reads messy receipt text, checks it against company spending policies, flags suspicious claims, and keeps a full record of who approved or rejected what.
 
 The system tackles real-world finance problems like:
 
@@ -18,7 +29,7 @@ Explaining flagged claims in plain English
 
 **Key idea: AI explains, rules decide.** AI is only used to read receipts and write short summaries. The actual approve/flag decisions come from clear, testable Python rules, so every result can be explained and audited.
 
-This project is designed to practice real backend engineering topics:
+The platform is built on proven backend engineering practices:
 
 Rule-based business logic
 
@@ -310,13 +321,19 @@ Current user comes from the JWT
 
 Department, grade, roles, designation, employee code, and reporting manager are stored separately
 
-HR adds, edits, and deactivates employees. Employees are never deleted.
+HR adds, edits, deactivates, and reactivates employees. Employees are never deleted.
+
+HR safety guards block self-deactivation and block deactivating or modifying `System Actor` (`id = 1`).
 
 The first `HR_ADMIN` comes from a one-time setup script
 
-Assigning a Finance role needs MD approval
+Assigning a Finance role needs MD approval (returns HTTP `202 Accepted` while stored as a pending request)
 
 Changing a reporting manager moves that employee's pending claims
+
+`GET /api/auth/me` and login responses include `has_reports` on `UserProfile`
+
+Managers can list their own direct reports with batched pending-claim counts (IDOR-safe; scoped strictly to the authenticated user's token)
 
 Grades: JUNIOR / SENIOR / MANAGER / DIRECTOR
 
@@ -326,9 +343,21 @@ Grades: JUNIOR / SENIOR / MANAGER / DIRECTOR
 
 `GET /api/auth/me`
 
+`POST /api/auth/logout`
+
 `GET|POST|PATCH /api/employees`
 
+`GET /api/employees/me/team`
+
+`GET /api/departments`
+
+`GET /api/grades`
+
 `POST /api/employees/{id}/deactivate`
+
+`POST /api/employees/{employee_id}/activate`
+
+`GET /api/role-change-requests`
 
 `POST /api/role-change-requests/{id}/decision`
 ## Module 2 — Claim Management
@@ -339,6 +368,10 @@ Submit a claim from an uploaded receipt file, after reviewing claimed fields
 View own claims
 
 View claim details (flags, score, summary)
+
+Claim responses include enriched fields: `employee_name`, `employee_code`, `department`, `claimed_amount`, and `manager_approved_by`
+
+Receipt ownership (`403`) and single-use protection via `consumed_claim_id` (`422`) prevent reusing or claiming another user's receipt
 
 **Claim Categories**
 
@@ -379,6 +412,8 @@ REJECTED
 The employee id comes from the JWT.
 
 `GET /api/claims` returns the current user's claims, or a reporting manager's review queue.
+
+`GET /api/claims/{claim_id}` returns full claim detail (including `raw_text`).
 ## Module 3 — Receipt Parsing (AI + OCR)
 **Features**
 
@@ -394,13 +429,15 @@ OCR reads the file and hands the raw text to the same parser
 
 Store the file path and a SHA-256 hash for duplicate-image detection
 
+Upload validation in `file_store.py` restricts files to `.jpg`, `.jpeg`, `.png`, `.webp`, and `.pdf`, verifies MIME types, and enforces `MAX_UPLOAD_MB` (default `10 MB`)
+
 **API**
 
 `POST /api/receipts/parse` multipart `receipt_file`. The current user comes from the JWT.
 
 **Expected Design**
 
-`IOcrReader` `  ├── TesseractOcrReader   (offline, implemented) ` `  └── GeminiVisionOcrReader (optional, not yet implemented) `  `Flow: file -> IOcrReader -> raw text -> IReceiptParser -> rest of the pipeline`
+`IOcrReader` `  └── TesseractOcrReader   (offline)`  `Flow: file -> IOcrReader -> raw text -> IReceiptParser -> rest of the pipeline`
 
 **Example**
 
@@ -439,6 +476,8 @@ The reporting manager approves or rejects claims in the review queue
 Finance approves or rejects claims in `PENDING_FINANCE`
 
 Mandatory note on each human decision
+
+Row locking (`SELECT ... FOR UPDATE`) serializes concurrent manager and Finance reviews
 
 **Allowed Transitions**
 
@@ -480,6 +519,36 @@ Seeded on setup
 
 A reporting manager (`has_reports == true`) can edit an existing row. Changes are append-only. Reseeding does not overwrite an edited row.
 
+Concurrent edits are protected by row locking (`SELECT ... FOR UPDATE`) and optimistic concurrency checks (`expected_max_amount`, `expected_allow_weekend`; returns `409` on conflict).
+
+**API**
+
+`GET /api/policy-limits`
+
+`PATCH /api/policy-limits/{policy_id}`
+
+`GET /api/policy-limits/changes`
+
+**System Health API**
+
+`GET /health`
+
+`GET /health/db`
+## Module 8 — Frontend & UX
+**Features**
+
+Public landing page (`/` — `HomePage.jsx`)
+
+Persistent left sidebar shell (`AppShell.jsx`) with role badges, live count badges, and collapsible mobile drawer (`<= 900px`)
+
+Dedicated routes: `/submit` (compact identity strip showing `Reports to: <Name> (#<id>)`), `/notifications` (role-aware client-side status filter chips with live counts), `/profile` (unified `Profile` | `My Team` tabs with `/team` redirecting to `/profile?tab=team`), `/manager/policy`, `/manager/analytics`, `/finance/analytics`, `/hr`, `/md`
+
+Manager home tabs (`Needs review` | `Auto-approved`) with sticky right detail/review/audit pane
+
+HR directory UX: slide-over Create/Edit drawer, active-manager dropdown, role checkboxes (disabled for self-edit along with grade), department/status filter chips (excluding `SYSTEM`), search bar, `Activate` / `Deactivate` actions (with confirmation on deactivate), and `Inactive mgr` badge
+
+Claim ticket `#` and claimant name shown in `ClaimDetail` and review queues
+
 # COMPLEXITY LEVEL 1
 ## Analytics Dashboard & Export Reports
 **Objective**
@@ -506,7 +575,9 @@ Export reports to CSV, Excel, and PDF
 
 **API**
 
-`GET /api/reports/monthly-spend` `GET /api/reports/top-flags`
+`GET /api/reports/monthly-spend` (includes `total_claimed_amount` on each `MonthlySpendRow`) `GET /api/reports/top-flags` (includes `pending_finance_count` on `TopFlagsResponse`)
+
+`GET /api/reports/monthly-spend/export` `GET /api/reports/top-flags/export` `GET /api/reports/claims/export` (full claim register CSV, Excel, and PDF with spreadsheet formula escaping and PDF HTML escaping)
 
 **Export**
 
@@ -533,17 +604,13 @@ Example:
 
 Only runs when the risk score is above 0.
 ## AI INTEGRATION
-**Supported Providers**
+**Active Providers**
 
 Offline (`AI_MODE=offline`, demo-safe default using regex parser and template summary)
 
 Google Gemini (`AI_MODE=gemini`, free tier; requires `GEMINI_API_KEY`)
 
-Groq (free tier — planned / not wired yet; deferred to `PROJ-521`)
-
-Ollama (local, offline — planned / not wired yet; deferred to `PROJ-521`)
-
-OpenAI (optional, paid — planned / not wired yet; deferred to `PROJ-521`)
+*(Additional providers such as Groq, Ollama, and OpenAI are listed under Future Scope.)*
 
 **Fallback**
 
@@ -591,7 +658,7 @@ Dependency Injection
 | role_change_requests | Finance-role requests waiting for MD approval |
 | policy_limits | Limits per grade and category |
 | policy_limit_changes | Append-only history of policy edits |
-| schema_migrations | Ledger of one-time E05 data changes applied by `python -m scripts.init_db` (Alembic is configured for future SQLAlchemy schema revisions) |
+| schema_migrations | Ledger of one-time bootstrap and data migrations applied by `python -m scripts.init_db` (Alembic is configured for ongoing SQLAlchemy schema revisions) |
 | receipt_uploads | Uploaded receipt, hash, OCR text, parse status, parsed fields |
 | expense_claims | Claimed values, payable amount, receipt link, parsed receipt fields, status, risk score, AI summary |
 | audit_flags | Rules triggered per claim |
@@ -599,9 +666,7 @@ Dependency Injection
 
 # POLICY RULES, LIMITS & RISK SCORING (VERIFIED)
 
-This section reflects the implemented E05 rules and schema (JWT auth, 4-way org model, seven-status workflow, and E05 policy limits). E05 Future items are not part of this scope.
-
-> **Database migrations:** E01–E05 schema and one-time data migrations live in `backend/scripts/init_db.py` (tracked in `schema_migrations`). Alembic (`backend/alembic/`, `backend/alembic.ini`) is configured against `Base.metadata` and `DATABASE_URL` (`backend/.env`) for future SQLAlchemy schema revisions; do not duplicate changes for the same table in both tools once Alembic revisions are added.
+> **Database migrations:** Schema bootstrap and one-time data migrations live in `backend/scripts/init_db.py` (tracked in `schema_migrations`). Alembic (`backend/alembic/`, `backend/alembic.ini`) is configured against `Base.metadata` and `DATABASE_URL` (`backend/.env`) for ongoing SQLAlchemy schema revisions; do not duplicate changes for the same table in both tools once Alembic revisions are added.
 
 ## 1. RuleContext Fields (Headcount & Parsed Receipt Data)
 
@@ -620,7 +685,7 @@ Defined in `backend/app/rules/context.py`:
 
 Source: `SEED_POLICY_LIMITS` in `backend/scripts/seed.py`. Caps are **per person**; `no_of_people` scales the allowed total.
 
-Initial caps from E05:
+Initial policy caps:
 
 | Category | `JUNIOR` | `SENIOR` | `MANAGER` | `DIRECTOR` |
 | --- | ---: | ---: | ---: | ---: |
@@ -641,8 +706,6 @@ Initial weekend flags:
 | `TRAINING` | Yes | Yes | Yes | Yes |
 | `BUSINESS` | No | Yes | Yes | Yes |
 | `MISC` | No | No | Yes | Yes |
-
-After PROJ-512 a fresh seed has 24 policy rows. Reporting managers (`has_reports == true`) can edit these values. Reseeding keeps edited rows.
 
 > **DIRECTOR exemption:** `DIRECTOR` is configured in `UNLIMITED_CAP_GRADES`, so `CATEGORY_CAP` and payable calculation apply **no expenditure cap** for `DIRECTOR` (`payable_amount` equals the claimed amount). Seeded `DIRECTOR` rows remain in `policy_limits`, and `SPLIT_TRANSACTION` currently still reads those rows because it does not check `is_uncapped_grade`.
 
@@ -775,3 +838,12 @@ FastAPI backend (with Swagger docs), JWT authentication, and a basic React front
 README with architecture diagram, setup, and demo steps
 
 Git-based development workflow
+
+# FUTURE SCOPE
+The following capabilities are planned for future releases and are outside the current production scope:
+
+- **Additional AI & OCR Providers:** Support for Groq, Ollama, and OpenAI behind the existing parser/summarizer interfaces, plus optional vision-based OCR (`GeminiVisionOcrReader`).
+- **Extended Audit & Approval Controls:** Post-approval review workflows for auto-approved claims, mandatory employee explanations for high-risk claims, send-back/resubmission flows, approval delegation, and financial-year closing rules.
+- **Richer Claim Models:** Multi-line expense claims, saved drafts, per diem and mileage allowances, multi-currency conversion, and payout/bank reconciliation.
+- **Notifications & Communications:** Email delivery via a transactional outbox alongside in-app notifications.
+- **Enterprise Governance & Security:** Effective-dated policy versioning, hash-chained audit logs, refresh-token cookies, login rate limiting, automated backups, and production deployment hardening.
